@@ -1,0 +1,163 @@
+# DropBuddy — Frontend Architecture
+
+| Item | Value |
+| --- | --- |
+| Document | Next.js client structure, routing, guards, component and library organization |
+| Project | DropBuddy — blood donation platform |
+| Architecture reference | [NS-Sheam/parcel-pro](https://github.com/NS-Sheam/parcel-pro) (`web/`) |
+| Status | **PROPOSED for approval — only the create-next-app scaffold exists** |
+| Companion documents | `docs/requirements.md`, `docs/system-architecture.md`, `docs/authentication.md`, `docs/api-design.md`, `docs/open-questions.md` |
+
+> This document specifies the target shape of `client/`. The current repository contains only the default create-next-app scaffold described in `docs/requirements.md` §5.1. Nothing below is implemented.
+
+---
+
+## 1. Review of the existing frontend scaffold (APPROVED — preserve)
+
+| Item | State | Planned treatment |
+| --- | --- | --- |
+| `src/app/layout.tsx`, `page.tsx`, `globals.css` | create-next-app defaults | Keep the root layout; replace the template home page with the landing page |
+| `next.config.ts` | `cacheComponents`, `partialPrefetching`, `reactCompiler`, Tailwind Turbopack loader | Preserve as-is |
+| `tsconfig.json` | `@/* → ./src/*`, strict | Preserve the alias; all new imports use `@/` |
+| `packageManager: bun@1.5.0`, `bun.lock` | Bun declared | **Bun is the only package manager** (APPROVED) |
+| `AGENTS.md` | Auto-generated Next.js 16 agent block | **Preserved verbatim** — see root `AGENTS.md` |
+| `.env.local` | Empty | Receives `NEXT_PUBLIC_*` values per `docs/system-architecture.md` §5.3 |
+| shadcn/ui, Lucide, sonner, auth, API layer, feature folders | Absent | Client UI libraries **APPROVED — `AP-22`** (installed during frontend implementation, not covered by `AP-14`); auth/API/feature folders added during implementation |
+
+---
+
+## 2. Target directory layout (PROPOSED — ParcelPro structure, DropBuddy content)
+
+```text
+client/src/
+├── proxy.ts                        # Next 16 optimistic route guard (§4.1)
+├── app/
+│   ├── layout.tsx · globals.css    # [existing] root layout + Tailwind v4 theme
+│   ├── page.tsx                    # [existing → replace] landing page
+│   ├── funding/page.tsx            # public funding page (view only for guests); contribute requires auth (BR-11, AP-24)
+│   ├── requests/page.tsx           # public list of available (pending) requests
+│   ├── track/…                     # only if request lookup is required — not in requirements; omit by default
+│   ├── login/page.tsx
+│   ├── register/page.tsx           # always creates a donor (BR-01)
+│   ├── unauthorized/page.tsx
+│   ├── payment/
+│   │   ├── success/page.tsx · fail/page.tsx · cancel/page.tsx   # gateway result pages (docs/external-services.md §3)
+│   ├── api/auth/[...all]/route.ts  # toNextJsHandler(auth) — Better Auth handler (APPROVED Option A)
+│   └── dashboard/
+│       ├── page.tsx                # role-aware redirect → /dashboard/{donor|volunteer|admin}
+│       ├── donor/
+│       │   ├── layout.tsx          # requireRole('donor') → <DashboardShell>
+│       │   ├── page.tsx            # overview
+│       │   ├── profile/page.tsx
+│       │   ├── requests/page.tsx · requests/new/page.tsx · requests/[id]/edit/page.tsx
+│       │   └── funding/page.tsx    # own contribution history
+│       ├── volunteer/
+│       │   ├── layout.tsx          # requireRole('volunteer')
+│       │   ├── page.tsx · requests/page.tsx · requests/new/page.tsx · funding/page.tsx
+│       └── admin/
+│           ├── layout.tsx          # requireRole('admin')
+│           ├── page.tsx · users/page.tsx · requests/page.tsx · payments/page.tsx · funding/page.tsx
+├── components/
+│   ├── ui/                         # shadcn/ui primitives (AP-22 — added selectively, never in bulk)
+│   ├── landing/                    # Navbar, Footer, HeroSection, StaticSections
+│   ├── auth/                       # LoginForm, RegisterForm
+│   ├── dashboard/                  # DashboardShell, PageHeader, DataTable, Pagination, StatCard, EmptyState, ListFilters, RoleBadge
+│   ├── requests/                   # RequestCard, RequestForm, StatusBadge, ConfirmButton
+│   ├── funding/                    # ContributeForm, PaymentResult, PaymentStatusBadge
+│   └── chat/                       # ChatbotWidget
+├── lib/
+│   ├── auth.ts                     # betterAuth server config (Option A — docs/authentication.md §3)
+│   ├── auth-client.ts              # createAuthClient + jwtClient + getAuthJwtToken()
+│   ├── api.ts                      # apiRequest / publicApiRequest / apiRequestPaginated + ApiError
+│   ├── session.ts                  # getSessionUser() + requireRole() — server-only (§4.2)
+│   ├── roles.ts                    # AppRole, AppUserStatus, DASHBOARD_PATHS, type guards
+│   ├── mongodb.ts                  # native mongodb client for the Better Auth adapter
+│   ├── utils.ts                    # cn() helper
+│   ├── format.ts                   # date/number formatting
+│   └── list-query.ts               # list query param parsing shared by list pages
+├── data/                           # static constants (blood groups, districts) — only if required by forms
+└── types/
+    └── api-types.ts                # DTOs mirroring the server envelopes (docs/api-design.md §2)
+```
+
+**Conventions (ParcelPro):** no route groups; role-based folders under `app/dashboard/`; each role layout performs the role check; shared UI lives in `components/`, grouped by domain with shadcn primitives in `ui/`.
+
+---
+
+## 3. Role and permission model (summary — full matrix in `docs/authentication.md` §7.2)
+
+| Role | Dashboard root | Created by |
+| --- | --- | --- |
+| `donor` | `/dashboard/donor` | Public registration, always (BR-01) |
+| `volunteer` | `/dashboard/volunteer` | Admin promotion (BR-03) |
+| `admin` | `/dashboard/admin` | Manual creation (BR-02) + admin promotion (BR-03) |
+
+- Roles and statuses are lowercase (`donor`, `volunteer`, `admin`; `active`, `blocked`) — **APPROVED (`AP-18`)**; ParcelPro's uppercase enum convention is not used.
+- `blocked` affects only request creation (BR-06); the UI may show a notice, but the server is the enforcement point.
+
+---
+
+## 4. Guards and session handling
+
+### 4.1 `proxy.ts` — optimistic client guard (PROPOSED, ParcelPro pattern)
+
+Next 16 uses `proxy.ts` (not `middleware.ts` — see `client/AGENTS.md`). It checks only for the presence of a Better Auth session cookie on `/dashboard/:path*` and redirects to `/login?reason=session-required` otherwise. **This is a UX shortcut, not a security boundary** — the real checks are §4.2 and the Express API.
+
+### 4.2 `lib/session.ts` — server-side role guards (PROPOSED)
+
+- `getSessionUser()`: Better Auth confirms the session, then reads the **live user document** from MongoDB so a stale session never carries an outdated role/status.
+- `requireRole('donor'|'volunteer'|'admin')`: used in each dashboard `layout.tsx`; redirects to `/unauthorized` or the role's own dashboard when the check fails. Dashboard layouts that read the live session must not be statically prerendered (ParcelPro sets `export const instant = false` on such layouts — verify against local Next 16 docs at implementation time).
+
+### 4.3 API access (PROPOSED)
+
+- `lib/api.ts` attaches `Authorization: Bearer <jwt>` obtained from `authClient.token()` (`jwtClient()` plugin — `docs/authentication.md` §3.3), unwraps the standard envelope, and throws a typed `ApiError` carrying `status`, `code`, `details`.
+- Public endpoints (landing data, available requests, funding view) use `publicApiRequest` without a token.
+- `POST /chat` **requires authentication (`AP-24`)** — unauthenticated calls receive `401`; the Gemini key never leaves the server. Contributing to funding likewise requires a token (BR-11, `AP-24`).
+- 401 responses trigger a re-auth attempt or redirect to login; 403 renders `/unauthorized`.
+- **Profile images (`AP-16`):** the browser uploads the file **directly to ImgBB** (`NEXT_PUBLIC_IMAGEBB_API_KEY` — public, never a secret), validates file type/size client-side, then sends **only the returned HTTPS URL** to `PATCH /auth/me`. Image files never pass through the Express API; the server validates the URL (HTTPS + approved ImgBB domain). Details: `docs/external-services.md` §2.
+
+---
+
+## 5. Data flow for a typical page (PROPOSED)
+
+```mermaid
+sequenceDiagram
+    participant L as Dashboard layout (server)
+    participant P as Page component
+    participant A as lib/api.ts
+    participant E as Express API
+
+    L->>L: requireRole('donor') → live MongoDB user read
+    P->>A: apiRequest("GET /requests/mine?page=1")
+    A->>A: authClient.token() → Bearer JWT
+    A->>E: Authorization: Bearer <jwt>
+    E-->>A: { success, message, data, pagination }
+    A-->>P: typed data + pagination block
+    P-->>L: render (DataTable / cards)
+```
+
+---
+
+## 6. UI and styling conventions (PROPOSED)
+
+- **Tailwind CSS v4** with the existing `@theme` tokens in `globals.css`; component classes composed with the `cn()` helper.
+- **shadcn/ui** is the component base (**APPROVED — `AP-22`**, ParcelPro standard): components are added **selectively as features need them — never generated in bulk**.
+- **Lucide React** for icons (**APPROVED — `AP-22`**).
+- **`sonner` for toasts is MANDATORY (`AP-22`):** **every form submission** shows appropriate **success or failure feedback** through a toast, and **any operation that requires user notification** uses Sonner — no silent submissions.
+- Status/role badges are centralized components (`StatusBadge`, `RoleBadge`) so enum values live in one place — all lowercase per `AP-18`.
+- Forms show server `details[]` field errors from the validation envelope (`docs/api-design.md` §2.2).
+- No client-side business-rule enforcement beyond required-field feedback — every rule is re-checked by the server.
+
+---
+
+## 7. Environment variables (PROPOSED)
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | Express base URL (e.g. `http://localhost:5000/api/v1`) |
+| `NEXT_PUBLIC_BETTER_AUTH_URL` | Better Auth client base URL (same origin as the app) |
+| `NEXT_PUBLIC_IMAGEBB_API_KEY` | Public ImgBB key for direct browser upload — **not a secret** (`AP-16`) |
+
+Secrets never enter the client bundle.
+
+*End of frontend architecture document.*
