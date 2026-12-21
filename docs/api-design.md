@@ -6,7 +6,7 @@
 | Project | DropBuddy — blood donation platform |
 | Base path | `/api/v1` (APPROVED — `AP-11`) |
 | Architecture reference | [NS-Sheam/parcel-pro](https://github.com/NS-Sheam/parcel-pro) (`docs/api-design.md`) |
-| Status | **PROPOSED for approval — no endpoints implemented** |
+| Status | **APPROVED — Stage 2 frozen (22 December 2026)** — no endpoints implemented |
 | Companion documents | `docs/backend-architecture.md`, `docs/authentication.md`, `docs/database-design.md`, `docs/external-services.md`, `docs/open-questions.md` |
 
 > This document defines the cross-cutting API conventions. Endpoint contracts follow in §7. All rules are design only — the Express app currently serves a single root `GET /` (see `docs/requirements.md` §5.2). Auth endpoints live in Next.js under `/api/auth/*` and are **not** part of this API surface (`docs/authentication.md`).

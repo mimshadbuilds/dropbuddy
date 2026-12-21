@@ -7,7 +7,7 @@
 | Source of truth | The approved assignment requirements (business rules in §3) |
 | Architecture reference | [NS-Sheam/parcel-pro](https://github.com/NS-Sheam/parcel-pro) (structure and conventions only — no courier-specific content) |
 | Prepared | 21 December 2026 |
-| Status | **Approved baseline — business rules are settled; all features remain UNIMPLEMENTED** |
+| Status | **APPROVED — Stage 2 frozen (22 December 2026)** — approved baseline; business rules are settled; all features remain UNIMPLEMENTED |
 | Companion documents | `docs/system-architecture.md`, `docs/backend-architecture.md`, `docs/frontend-architecture.md`, `docs/authentication.md`, `docs/database-design.md`, `docs/api-design.md`, `docs/external-services.md`, `docs/open-questions.md` |
 
 > This document records what DropBuddy is and the business rules that govern it. The assignment requirements are the source of truth for business rules; ParcelPro is the source of truth for architecture and documentation conventions only. Nothing in this document describes implemented functionality — the repository currently contains only the starter scaffold described in §5.

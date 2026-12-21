@@ -5,7 +5,7 @@
 | Document | Next.js client structure, routing, guards, component and library organization |
 | Project | DropBuddy — blood donation platform |
 | Architecture reference | [NS-Sheam/parcel-pro](https://github.com/NS-Sheam/parcel-pro) (`web/`) |
-| Status | **PROPOSED for approval — only the create-next-app scaffold exists** |
+| Status | **APPROVED — Stage 2 frozen (22 December 2026)** — only the create-next-app scaffold exists |
 | Companion documents | `docs/requirements.md`, `docs/system-architecture.md`, `docs/authentication.md`, `docs/api-design.md`, `docs/open-questions.md` |
 
 > This document specifies the target shape of `client/`. The current repository contains only the default create-next-app scaffold described in `docs/requirements.md` §5.1. Nothing below is implemented.

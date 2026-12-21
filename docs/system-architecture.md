@@ -5,7 +5,7 @@
 | Document | System architecture, technology stack, client/server split, environments |
 | Project | DropBuddy — blood donation platform |
 | Architecture reference | [NS-Sheam/parcel-pro](https://github.com/NS-Sheam/parcel-pro) |
-| Status | **PROPOSED for approval — no application code beyond the existing scaffold** |
+| Status | **APPROVED — Stage 2 frozen (22 December 2026)** — no application code beyond the existing scaffold |
 | Companion documents | `docs/requirements.md`, `docs/backend-architecture.md`, `docs/frontend-architecture.md`, `docs/authentication.md`, `docs/database-design.md`, `docs/api-design.md`, `docs/external-services.md`, `docs/open-questions.md` |
 
 > This document defines the overall shape of the system: the approved stack, how the two applications divide responsibility, how a request flows through them, environment configuration, and development/deployment considerations. Nothing here is implemented yet; see `docs/requirements.md` §5 for the current repository state.

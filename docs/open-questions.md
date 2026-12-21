@@ -5,7 +5,7 @@
 | Document | Resolved decisions and open architecture questions requiring approval |
 | Project | DropBuddy — blood donation platform |
 | Source of truth | Assignment requirements; ParcelPro reference for architecture recommendations |
-| Status | **`Q-DEC-01`→`AP-08`, `Q-DEC-02`→`AP-09`, `Q-DEC-03`→`AP-10`, `Q-DEC-04`→`AP-11`, `Q-DEC-05`→`AP-12`, `Q-DEC-06`→`AP-15`, `Q-DEC-07`→`AP-13`, `Q-DEC-08`→`AP-14`, `Q-DEC-09`→`AP-16`, `Q-DEC-10`→`AP-17`, `Q-DEC-11`→`AP-18`, `Q-DEC-12`→`AP-19`, `Q-DEC-13`→`AP-20`, `Q-DEC-14`→`AP-21`, `Q-DEC-15`→`AP-22`, `Q-DEC-16`→`AP-23`, `Q-DEC-17`→`AP-24`; **0 items PENDING APPROVAL — all Stage 2 decisions resolved (subject to the final consistency audit), §2 fully resolved** |
+| Status | **`Q-DEC-01`→`AP-08`, `Q-DEC-02`→`AP-09`, `Q-DEC-03`→`AP-10`, `Q-DEC-04`→`AP-11`, `Q-DEC-05`→`AP-12`, `Q-DEC-06`→`AP-15`, `Q-DEC-07`→`AP-13`, `Q-DEC-08`→`AP-14`, `Q-DEC-09`→`AP-16`, `Q-DEC-10`→`AP-17`, `Q-DEC-11`→`AP-18`, `Q-DEC-12`→`AP-19`, `Q-DEC-13`→`AP-20`, `Q-DEC-14`→`AP-21`, `Q-DEC-15`→`AP-22`, `Q-DEC-16`→`AP-23`, `Q-DEC-17`→`AP-24`; **0 items PENDING APPROVAL — all Stage 2 decisions resolved (final consistency audit completed), §2 fully resolved; Stage 2 architecture FROZEN (22 December 2026)** |
 | Prepared | 21 December 2026 |
 | Companion documents | `docs/requirements.md`, `docs/system-architecture.md`, `docs/backend-architecture.md`, `docs/frontend-architecture.md`, `docs/authentication.md`, `docs/database-design.md`, `docs/api-design.md`, `docs/external-services.md` |
 

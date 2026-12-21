@@ -6,7 +6,7 @@
 | Project | DropBuddy — blood donation platform |
 | Base path | `/api/v1` (APPROVED — `AP-11`) |
 | Architecture reference | [NS-Sheam/parcel-pro](https://github.com/NS-Sheam/parcel-pro) (`api/`) |
-| Status | **PROPOSED for approval — existing scaffold preserved; no modules implemented** |
+| Status | **APPROVED — Stage 2 frozen (22 December 2026)** — existing scaffold preserved; no modules implemented |
 | Companion documents | `docs/system-architecture.md`, `docs/authentication.md`, `docs/api-design.md`, `docs/database-design.md`, `docs/external-services.md`, `docs/open-questions.md` |
 
 > This document specifies the target shape of `server/`. It follows the ParcelPro backend conventions (module layout, route registry, middleware chain, error envelope) adapted to DropBuddy's business rules. The existing scaffold files listed in `docs/requirements.md` §5.2 are kept as-is; the empty placeholder files (`AppError.ts`, `catchAsync.ts`, `sendResponse.ts`, `globalErrorHandler.ts`, `routes/index.ts`, `modules/example/*`) are filled in during implementation, not recreated.

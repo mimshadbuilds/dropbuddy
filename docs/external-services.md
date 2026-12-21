@@ -5,7 +5,7 @@
 | Document | ImageBB, SSLCommerz, Stripe (fallback) and Gemini integration design |
 | Project | DropBuddy — blood donation platform |
 | Architecture reference | [NS-Sheam/parcel-pro](https://github.com/NS-Sheam/parcel-pro) (`api/src/config/sslcommerz.ts`, payment module) |
-| Status | **PROPOSED for approval — no integration code exists** |
+| Status | **APPROVED — Stage 2 frozen (22 December 2026)** — no integration code exists |
 | Companion documents | `docs/system-architecture.md`, `docs/api-design.md`, `docs/database-design.md`, `docs/open-questions.md` |
 
 > None of these services are integrated today. Each section states the design, what is approved (the service choice itself, from the assignment) and what remains pending.

@@ -5,7 +5,7 @@
 | Document | Authentication architecture (Option A), JWT/JWKS integration, RBAC and account status rules |
 | Project | DropBuddy — blood donation platform |
 | Architecture reference | [NS-Sheam/parcel-pro](https://github.com/NS-Sheam/parcel-pro) (`web/lib/auth.ts`, `api/src/middlewares/authenticate.ts`) |
-| Status | **APPROVED (Option A) — architecture settled; nothing implemented** |
+| Status | **APPROVED (Option A) — Stage 2 frozen (22 December 2026); architecture settled; nothing implemented** |
 | Verified against | Better Auth 1.7.x docs (`/docs/plugins/jwt`, `/docs/adapters/mongo`, `/docs/integrations/next`) and the ParcelPro implementation, 21 December 2026 |
 | Companion documents | `docs/requirements.md`, `docs/backend-architecture.md`, `docs/frontend-architecture.md`, `docs/database-design.md`, `docs/open-questions.md` |
 
