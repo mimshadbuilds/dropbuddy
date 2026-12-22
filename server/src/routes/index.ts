@@ -1,5 +1,8 @@
 import { Router } from "express";
 import { HealthRoutes } from "../modules/health/health.route.js";
+import { DonationRequestRoutes } from "../modules/donationRequest/donationRequest.route.js";
+import { UserRoutes } from "../modules/user/user.route.js";
+import { AdminUserRoutes } from "../modules/user/user.admin.route.js";
 
 interface ModuleRoute {
     path: string;
@@ -10,6 +13,9 @@ const router = Router();
 
 const moduleRoutes: ModuleRoute[] = [
     { path: "/health", route: HealthRoutes },
+    { path: "/auth", route: UserRoutes },
+    { path: "/requests", route: DonationRequestRoutes },
+    { path: "/admin/users", route: AdminUserRoutes },
 ];
 
 moduleRoutes.forEach(({ path, route }) => {

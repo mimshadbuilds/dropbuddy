@@ -3,7 +3,9 @@ import { USER_ROLES, USER_STATUSES } from "../../constants/roles.js";
 
 // Application-owned fields of the shared `users` collection
 // (docs/database-design.md §3.1). Better Auth-owned fields (emailVerified,
-// image, ...) are written by the adapter and are not declared here.
+// ...) are written by the adapter and are not declared here.
+// `image` is declared because the profile update endpoint (PATCH /users/me)
+// must persist the ImgBB image URL on the same user record (AP-16).
 const userSchema = new Schema(
     {
         name: { type: String, required: true, minlength: 2, maxlength: 100 },
@@ -13,6 +15,7 @@ const userSchema = new Schema(
         status: { type: String, enum: USER_STATUSES, default: USER_STATUSES[0] },
         bloodGroup: { type: String, default: null },
         district: { type: String, default: null },
+        image: { type: String, default: null },
         donationCount: { type: Number, default: 0 },
         lastDonationAt: { type: Date, default: null },
         blockedAt: { type: Date, default: null },
