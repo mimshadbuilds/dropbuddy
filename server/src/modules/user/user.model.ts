@@ -1,0 +1,27 @@
+import mongoose, { Schema } from "mongoose";
+import { USER_ROLES, USER_STATUSES } from "../../constants/roles.js";
+
+// Application-owned fields of the shared `users` collection
+// (docs/database-design.md §3.1). Better Auth-owned fields (emailVerified,
+// image, ...) are written by the adapter and are not declared here.
+const userSchema = new Schema(
+    {
+        name: { type: String, required: true, minlength: 2, maxlength: 100 },
+        email: { type: String, required: true, lowercase: true, trim: true },
+        phone: { type: String, default: null },
+        role: { type: String, enum: USER_ROLES, default: USER_ROLES[0] },
+        status: { type: String, enum: USER_STATUSES, default: USER_STATUSES[0] },
+        bloodGroup: { type: String, default: null },
+        district: { type: String, default: null },
+        donationCount: { type: Number, default: 0 },
+        lastDonationAt: { type: Date, default: null },
+        blockedAt: { type: Date, default: null },
+        blockedReason: { type: String, default: null },
+    },
+    { timestamps: true }
+);
+
+userSchema.index({ email: 1 }, { unique: true });
+userSchema.index({ role: 1, status: 1 });
+
+export const User = mongoose.model("User", userSchema);

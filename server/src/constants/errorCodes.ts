@@ -1,0 +1,19 @@
+/**
+ * Stable machine-readable error codes from docs/api-design.md §4.
+ * `RATE_LIMITED` is intentionally absent: rate limiting is not approved (AP-14).
+ */
+export const ERROR_CODES = {
+    AUTH_UNAUTHORIZED: "AUTH_UNAUTHORIZED",
+    FORBIDDEN: "FORBIDDEN",
+    ACCOUNT_BLOCKED: "ACCOUNT_BLOCKED",
+    NOT_FOUND: "NOT_FOUND",
+    VALIDATION_ERROR: "VALIDATION_ERROR",
+    DUPLICATE_RESOURCE: "DUPLICATE_RESOURCE",
+    INVALID_TRANSITION: "INVALID_TRANSITION",
+    REQUEST_ALREADY_TAKEN: "REQUEST_ALREADY_TAKEN",
+    OWNERSHIP_VIOLATION: "OWNERSHIP_VIOLATION",
+    PAYMENT_GATEWAY_ERROR: "PAYMENT_GATEWAY_ERROR",
+    INTERNAL_ERROR: "INTERNAL_ERROR",
+} as const;
+
+export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
