@@ -68,13 +68,17 @@ stateDiagram-v2
     pending --> failed: gateway fail/IPN
     initiated --> canceled: user cancel
     pending --> canceled: gateway cancel
+    failed --> success: later authoritative gateway capture (F9)
+    canceled --> success: later authoritative gateway capture (F9)
     success --> [*]
     failed --> [*]
     canceled --> [*]
 ```
 
+A record that already reached `failed` or `canceled` may still be promoted to `success` if a later authoritative gateway capture fully validates it (matching `tran_id`, amount, currency and a success verdict with a non-empty `val_id`). `success` is terminal: a second IPN, a late `fail` or any other replay can never downgrade or alter an existing `success`.
+
 1. **Init** — `POST /api/v1/payments/init` (authenticated): create `payments` doc (`initiated`, server-generated unique `tranId`, integer poisha amount), call `initSession` with **fixed allow-listed callback URLs from env** (never client-supplied), return `{ gatewayUrl }`; client redirects the browser there.
-2. **Gateway callbacks** — SSLCommerz POSTs (urlencoded) to `/payments/sslcommerz/success|fail|cancel` and IPNs to `.../ipn`. The handler calls `validateByValId(val_id)` **server-to-server** (never trusts the redirect), verifies `tran_id`, amount and currency against the stored record, then performs a **conditional, idempotent** status update: `initiated|pending → success` only if not already `success`; a second IPN or a late `fail` can never downgrade a completed payment. `providerValidationId` stores the `val_id` to make replays no-ops.
+2. **Gateway callbacks** — SSLCommerz POSTs (urlencoded) to `/payments/sslcommerz/success|fail|cancel` and IPNs to `.../ipn`. The handler calls `validateByValId(val_id)` **server-to-server** (never trusts the redirect), verifies `tran_id`, amount and currency against the stored record, then performs a **conditional, idempotent** status update: any record that is not already `success` may be promoted to `success` when the validation fully matches it (including a record that already reached `failed` or `canceled` via a later authoritative capture); a second IPN or a late `fail` can never downgrade a completed payment, and `success` is terminal. `providerValidationId` stores the `val_id` to make replays no-ops.
 3. **Redirect** — respond `303` to the client result pages (`/payment/success|fail|cancel` with `tranId`), **never** to a client-supplied URL.
 4. **Verification on demand** — `GET /payments/verify/:tranId` re-runs validation for the payer's own record (handles "user closed the browser before redirect").
 5. **Funding totals** — derived exclusively from `payments` records with `status: 'success'`; never from the browser having reached the success page.

@@ -1,6 +1,7 @@
 import { DonationRequest } from "./donationRequest.model.js";
 import { AppError } from "../../errors/AppError.js";
 import { ERROR_CODES } from "../../constants/errorCodes.js";
+import { assertLocationPair } from "../../utils/locationValidation.js";
 import type { AuthenticatedUser } from "../../types/express.js";
 import type { CreateRequestInput } from "./donationRequest.validation.js";
 
@@ -131,6 +132,21 @@ export const update = async (
     }
     if (Object.keys(input).length === 0) {
         return request;
+    }
+    // Effective-pair check: when this payload touches district or upazila,
+    // the resulting combination (provided value, else the stored one) must
+    // be a valid dataset pair — a payload changing only one half cannot
+    // create a mismatched location (400 VALIDATION_ERROR).
+    if (input.district !== undefined || input.upazila !== undefined) {
+        const effectiveDistrict =
+            input.district !== undefined
+                ? (input.district as string | null)
+                : ((request.district as string | null | undefined) ?? null);
+        const effectiveUpazila =
+            input.upazila !== undefined
+                ? (input.upazila as string | null)
+                : ((request.upazila as string | null | undefined) ?? null);
+        assertLocationPair(effectiveDistrict, effectiveUpazila);
     }
     const updated = await DonationRequest.findByIdAndUpdate(id, { $set: input }, { new: true });
     if (!updated) {

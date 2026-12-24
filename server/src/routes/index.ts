@@ -3,6 +3,9 @@ import { HealthRoutes } from "../modules/health/health.route.js";
 import { DonationRequestRoutes } from "../modules/donationRequest/donationRequest.route.js";
 import { UserRoutes } from "../modules/user/user.route.js";
 import { AdminUserRoutes } from "../modules/user/user.admin.route.js";
+import { DonorSearchRoutes } from "../modules/donorSearch/donorSearch.route.js";
+import { LocationRoutes } from "../modules/location/location.route.js";
+import { PaymentRoutes } from "../modules/payment/payment.route.js";
 
 interface ModuleRoute {
     path: string;
@@ -16,6 +19,9 @@ const moduleRoutes: ModuleRoute[] = [
     { path: "/auth", route: UserRoutes },
     { path: "/requests", route: DonationRequestRoutes },
     { path: "/admin/users", route: AdminUserRoutes },
+    { path: "/donors", route: DonorSearchRoutes },
+    { path: "/locations", route: LocationRoutes },
+    { path: "/payments", route: PaymentRoutes },
 ];
 
 moduleRoutes.forEach(({ path, route }) => {

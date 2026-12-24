@@ -114,9 +114,16 @@ Managed entirely by Better Auth's MongoDB adapter. Application code **reads/writ
 | `rawCallback` | object \| null | sanitized gateway response snapshot for audit |
 | `createdAt` / `updatedAt` | Date | Mongoose `timestamps` |
 
-**Indexes:** `{ tranId: 1 }` unique · `{ userId: 1, createdAt: -1 }` (own history) · `{ status: 1, createdAt: -1 }` (funding totals, admin lists).
+**Indexes:**
+- `{ tranId: 1 }` unique — server-generated gateway transaction id
+- `{ userId: 1, createdAt: -1 }` — own history
+- `{ status: 1, createdAt: -1 }` — funding totals, admin lists
+- `{ userId: 1 }` unique, partial filter `{ status: "initiated" }` (name: `user_one_initiated`) — at most one `initiated` record per user
+- `{ userId: 1 }` unique, partial filter `{ status: "pending" }` (name: `user_one_pending`) — at most one `pending` record per user
 
-**Rules:** funding totals derive **only** from `status: 'success'` records; status updates from gateway callbacks are conditional and idempotent (a late `fail` can never downgrade a `success`) — see `docs/external-services.md` §3. No hard deletes.
+The two partial unique indexes are an approved deviation from the base index list (the first three entries above): together with the service logic (reconcile-before-create, post-insert audit, conditional flip in `payment.service.ts`), they enforce the one-unresolved-payment-per-user invariant for `initiated` and `pending` records.
+
+**Rules:** funding totals derive **only** from `status: 'success'` records; status updates from gateway callbacks are conditional and idempotent (a late `fail` can never downgrade a `success`); a later authoritative gateway capture may promote a record that already reached `failed` or `canceled` to `success` — see `docs/external-services.md` §3. No hard deletes.
 
 ---
 

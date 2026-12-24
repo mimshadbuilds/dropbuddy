@@ -15,6 +15,9 @@ const userSchema = new Schema(
         status: { type: String, enum: USER_STATUSES, default: USER_STATUSES[0] },
         bloodGroup: { type: String, default: null },
         district: { type: String, default: null },
+        // Location profile data used by the public donor search
+        // (assignment requirement — field missing from database-design §3.1).
+        upazila: { type: String, default: null },
         image: { type: String, default: null },
         donationCount: { type: Number, default: 0 },
         lastDonationAt: { type: Date, default: null },
@@ -26,5 +29,8 @@ const userSchema = new Schema(
 
 userSchema.index({ email: 1 }, { unique: true });
 userSchema.index({ role: 1, status: 1 });
+// Donor search index — conditional approval in docs/database-design.md §3.1
+// ("only if such search is required" — it is).
+userSchema.index({ bloodGroup: 1, district: 1 });
 
 export const User = mongoose.model("User", userSchema);

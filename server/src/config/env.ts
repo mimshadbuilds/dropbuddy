@@ -208,6 +208,58 @@ if (rawWebUrl !== undefined) {
     }
 }
 
+// --- SSLCOMMERZ_* (docs/external-services.md §3.1) — validated by format
+// when present, never required at startup: without credentials the gateway
+// client fails with the safe PAYMENT_GATEWAY_ERROR envelope at call time,
+// so development and deployment without payments keep working. Values are
+// reported by name only (never by value) through the shared issue list. ---
+
+const rawSslSandbox = trimmedOrUndefined(process.env.SSLCOMMERZ_IS_SANDBOX);
+const rawSslStoreId = trimmedOrUndefined(process.env.SSLCOMMERZ_STORE_ID);
+const rawSslStorePassword = trimmedOrUndefined(process.env.SSLCOMMERZ_STORE_PASSWORD);
+const rawSslSuccessUrl = trimmedOrUndefined(process.env.SSLCOMMERZ_SUCCESS_URL);
+const rawSslFailUrl = trimmedOrUndefined(process.env.SSLCOMMERZ_FAIL_URL);
+const rawSslCancelUrl = trimmedOrUndefined(process.env.SSLCOMMERZ_CANCEL_URL);
+const rawSslIpnUrl = trimmedOrUndefined(process.env.SSLCOMMERZ_IPN_URL);
+
+let sslcommerzIsSandbox: boolean | undefined;
+if (rawSslSandbox !== undefined) {
+    if (rawSslSandbox === "true") {
+        sslcommerzIsSandbox = true;
+    } else if (rawSslSandbox === "false") {
+        sslcommerzIsSandbox = false;
+    } else {
+        issues.push("SSLCOMMERZ_IS_SANDBOX: must be true or false");
+    }
+}
+
+const parseOptionalCallbackUrl = (name: string, value: string | undefined): string | undefined => {
+    if (value === undefined) {
+        return undefined;
+    }
+    const result = urlSchema.safeParse(value);
+    if (!result.success) {
+        issues.push(`${name}: must be a valid http(s) URL`);
+        return undefined;
+    }
+    return stripTrailingSlashes(result.data);
+};
+
+const sslcommerzSuccessUrl = parseOptionalCallbackUrl("SSLCOMMERZ_SUCCESS_URL", rawSslSuccessUrl);
+const sslcommerzFailUrl = parseOptionalCallbackUrl("SSLCOMMERZ_FAIL_URL", rawSslFailUrl);
+const sslcommerzCancelUrl = parseOptionalCallbackUrl("SSLCOMMERZ_CANCEL_URL", rawSslCancelUrl);
+const sslcommerzIpnUrl = parseOptionalCallbackUrl("SSLCOMMERZ_IPN_URL", rawSslIpnUrl);
+
+const SSLCOMMERZ = {
+    isSandbox: sslcommerzIsSandbox,
+    storeId: rawSslStoreId,
+    storePassword: rawSslStorePassword,
+    successUrl: sslcommerzSuccessUrl,
+    failUrl: sslcommerzFailUrl,
+    cancelUrl: sslcommerzCancelUrl,
+    ipnUrl: sslcommerzIpnUrl,
+} as const;
+
 // --- Fail fast: report every issue by name, never by value -------------------
 
 if (issues.length > 0) {
@@ -227,6 +279,7 @@ const env = {
     BETTER_AUTH_URL,
     BETTER_AUTH_JWKS_URL,
     WEB_URL,
+    SSLCOMMERZ,
 } as const;
 
 export type Env = typeof env;

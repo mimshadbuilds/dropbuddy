@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+    districtFieldSchema,
+    upazilaFieldSchema,
+    optionalLocationPairRefine,
+} from "../../utils/locationValidation.js";
 
 // Route parameter: MongoDB ObjectId (24 hex chars).
 export const objectIdSchema = z.string().regex(/^[0-9a-f]{24}$/, "Invalid id format");
@@ -18,16 +23,22 @@ const isValidImgbbUrl = (value: string): boolean => {
     }
 };
 
-// PATCH /users/me body — only permitted profile fields. Email, role and
+// PATCH /auth/me body — only permitted profile fields. Email, role and
 // status are never accepted here (email is read-only; role/status are
-// server-controlled via the admin endpoints).
-export const profileUpdateSchema = z.object({
-    name: z.string().min(2).max(100).optional(),
-    phone: z.string().nullable().optional(),
-    bloodGroup: z.string().nullable().optional(),
-    district: z.string().nullable().optional(),
-    imageUrl: z.string().refine(isValidImgbbUrl, "Image URL must be HTTPS on an approved ImgBB domain").nullable().optional(),
-});
+// server-controlled via the admin endpoints). district/upazila must exist
+// in the vendored Bangladesh geocode dataset; when both are provided in
+// one payload they must form a valid pair (a payload changing only one
+// half is pair-checked against the stored value in user.service).
+export const profileUpdateSchema = z
+    .object({
+        name: z.string().min(2).max(100).optional(),
+        phone: z.string().nullable().optional(),
+        bloodGroup: z.string().nullable().optional(),
+        district: districtFieldSchema.nullable().optional(),
+        upazila: upazilaFieldSchema.nullable().optional(),
+        imageUrl: z.string().refine(isValidImgbbUrl, "Image URL must be HTTPS on an approved ImgBB domain").nullable().optional(),
+    })
+    .superRefine(optionalLocationPairRefine);
 
 // GET /users query: pagination + search + role/status filters.
 export const listQuerySchema = z.object({

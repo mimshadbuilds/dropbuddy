@@ -10,6 +10,11 @@ const donationRequestSchema = new Schema(
         bloodGroup: { type: String, required: true },
         hospital: { type: String, required: true },
         address: { type: String, required: true },
+        // Recipient location (assignment; not in database-design §3.3 —
+        // reported as a docs gap). Validated against the vendored
+        // Bangladesh geocode dataset at the API boundary.
+        district: { type: String, required: true },
+        upazila: { type: String, required: true },
         donationDate: { type: Date, required: true },
         message: { type: String, default: null },
         status: {
