@@ -1,0 +1,94 @@
+"use client";
+
+import Link from "next/link";
+import Image from "next/image";
+import { Menu, CornerDownLeft } from "lucide-react";
+import { useState } from "react";
+
+const NAV_LINKS = [
+    { href: "/donation-requests", label: "Donation requests" },
+    { href: "/search", label: "Search donors" },
+    { href: "/funding", label: "Funding" },
+    { href: "/sign-in", label: "Login" },
+];
+
+export function Navbar() {
+    const [menuOpen, setMenuOpen] = useState(false);
+
+    return (
+        <header className="bg-surface-container-lowest border-b border-outline-variant sticky top-0 z-30">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+                <Link href="/"
+                    className="inline-flex items-center gap-2.5 text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+                    <Image
+                        src="/logo.svg"
+                        alt="dropbuddy logo"
+                        width={36}
+                        height={36}
+                        className="w-9 h-9 rounded shrink-0"
+                    />
+                    <span className="font-title text-title-lg tracking-tight">
+                        <span className="text-on-surface">drop</span>
+                        <span className="text-on-surface-variant font-normal">buddy</span>
+                    </span>
+                </Link>
+
+                {/* Desktop Navigation */}
+                <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-6">
+                    {NAV_LINKS.map((link) => (
+                        <Link
+                            key={link.href}
+                            href={link.href}
+                            className="font-label text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change py-2">
+                            {link.label}
+                        </Link>
+                    ))}
+                    <Link
+                        href="/register"
+                        className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                    >
+                        Join as a donor
+                        <CornerDownLeft className="w-4 h-4" aria-hidden="true" />
+                    </Link>
+                </nav>
+
+                {/* Mobile Menu Toggle */}
+                <button
+                    id="mobile-menu-toggle"
+                    type="button"
+                    aria-label="Open navigation menu"
+                    aria-expanded={menuOpen}
+                    aria-controls="mobile-nav-drawer"
+                    onClick={() => setMenuOpen((open) => !open)}
+                    className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                    <Menu className="w-5 h-5" aria-hidden="true" />
+                </button>
+            </div>
+
+            {/* Mobile Navigation Drawer */}
+            <nav
+                id="mobile-nav-drawer"
+                aria-label="Mobile navigation"
+                className={`md:hidden border-t border-outline-variant bg-surface-container-lowest px-4 py-4 flex flex-col gap-2 ${menuOpen ? "" : "hidden"}`}
+            >
+                {NAV_LINKS.map((link) => (
+                    <Link
+                        key={link.href}
+                        href={link.href}
+                        className="min-h-[44px] flex items-center px-3 rounded font-label text-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
+                    >
+                        {link.label}
+                    </Link>
+                ))}
+                <Link
+                    href="/register"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg mt-2"
+                >
+                    Join as a donor
+                    <CornerDownLeft className="w-4 h-4" aria-hidden="true" />
+                </Link>
+            </nav>
+        </header>
+    );
+}

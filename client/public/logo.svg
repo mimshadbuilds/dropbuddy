@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="dropbuddy logo">
+  <rect width="128" height="128" rx="28" fill="#A1000C"/>
+  <path d="M64 26C64 26 36 58.4 36 78C36 93.464 48.536 106 64 106C79.464 106 92 93.464 92 78C92 58.4 64 26 64 26Z" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M51 79C51 86.18 56.82 92 64 92" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.85"/>
+</svg>

@@ -12,15 +12,50 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@theme {
+  /* DropBuddy design tokens (Stitch design system) */
+  --color-primary: #A1000C;
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #C81E1E;
+  --color-primary-tint: #FFEDEA;
+  --color-surface: #F8F9FF;
+  --color-surface-container-lowest: #FFFFFF;
+  --color-surface-container-low: #EFF4FF;
+  --color-on-surface: #0B1C30;
+  --color-on-surface-variant: #38485D;
+  --color-outline: #68788F;
+  --color-outline-variant: #B7C8E1;
+
+  --font-display: var(--font-alata);
+  --font-headline: var(--font-alata);
+  --font-title: var(--font-instrument-sans);
+  --font-body: var(--font-instrument-sans);
+  --font-label: var(--font-instrument-sans);
+  --font-mono: var(--font-source-code-pro);
+
+  --text-title-lg: 20px;
+  --text-title-lg--line-height: 28px;
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--letter-spacing: 0.1px;
+
+  --radius: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
 }
 
+@utility duration-state-change {
+  transition-duration: 150ms;
+}
+
+@utility ease-state-change {
+  transition-timing-function: cubic-bezier(0.2, 0, 1);
+}
+
+/* DropBuddy is a light-only design (Stitch reference: body = bg-surface
+   text-on-surface font-body). No dark-mode flip — see docs/frontend-architecture.md. */
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-surface);
+  color: var(--color-on-surface);
+  font-family: var(--font-body);
 }
