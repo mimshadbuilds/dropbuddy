@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { Menu, CornerDownLeft } from "lucide-react";
 import { useState } from "react";
 import { useSession } from "../../app/lib/auth-client";
@@ -17,6 +18,7 @@ export function Navbar() {
     const [menuOpen, setMenuOpen] = useState(false);
     const { data: session } = useSession();
     const user = session?.user ?? null;
+    const pathname = usePathname();
 
     return (
         <header className="bg-surface-container-lowest border-b border-outline-variant sticky top-0 z-30">
@@ -38,14 +40,22 @@ export function Navbar() {
 
                 {/* Desktop Navigation */}
                 <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-6">
-                    {NAV_LINKS.map((link) => (
-                        <Link
-                            key={link.href}
-                            href={link.href}
-                            className="font-label text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change py-2">
-                            {link.label}
-                        </Link>
-                    ))}
+                    {NAV_LINKS.map((link) => {
+                        const active = pathname === link.href;
+                        return (
+                            <Link
+                                key={link.href}
+                                href={link.href}
+                                aria-current={active ? "page" : undefined}
+                                className={
+                                    active
+                                        ? "font-label text-label-lg text-primary py-2"
+                                        : "font-label text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change py-2"
+                                }>
+                                {link.label}
+                            </Link>
+                        );
+                    })}
                     {user ? (
                         <AuthUser />
                     ) : (
@@ -86,15 +96,23 @@ export function Navbar() {
                 aria-label="Mobile navigation"
                 className={`md:hidden border-t border-outline-variant bg-surface-container-lowest px-4 py-4 flex flex-col gap-2 ${menuOpen ? "" : "hidden"}`}
             >
-                {NAV_LINKS.map((link) => (
-                    <Link
-                        key={link.href}
-                        href={link.href}
-                        className="min-h-[44px] flex items-center px-3 rounded font-label text-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
-                    >
-                        {link.label}
-                    </Link>
-                ))}
+                {NAV_LINKS.map((link) => {
+                    const active = pathname === link.href;
+                    return (
+                        <Link
+                            key={link.href}
+                            href={link.href}
+                            aria-current={active ? "page" : undefined}
+                            className={
+                                active
+                                    ? "min-h-[44px] flex items-center px-3 rounded font-label text-label-lg text-primary bg-primary-tint"
+                                    : "min-h-[44px] flex items-center px-3 rounded font-label text-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
+                            }
+                        >
+                            {link.label}
+                        </Link>
+                    );
+                })}
                 {user ? (
                     <AuthUser />
                 ) : (

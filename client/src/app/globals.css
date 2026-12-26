@@ -36,6 +36,10 @@
   --color-error: #BF0715;
   --color-error-container: #FFDAD6;
   --color-on-error-container: #93000B;
+  --color-warning: #9B4500;
+  --color-on-warning: #FFFFFF;
+  --color-warning-container: #FFDBCA;
+  --color-on-warning-container: #331200;
 
   --font-display: var(--font-alata);
   --font-headline: var(--font-alata);
