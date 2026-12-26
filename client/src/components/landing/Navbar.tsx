@@ -4,16 +4,19 @@ import Link from "next/link";
 import Image from "next/image";
 import { Menu, CornerDownLeft } from "lucide-react";
 import { useState } from "react";
+import { useSession } from "../../app/lib/auth-client";
+import { AuthUser } from "./AuthUser";
 
 const NAV_LINKS = [
     { href: "/donation-requests", label: "Donation requests" },
     { href: "/search", label: "Search donors" },
     { href: "/funding", label: "Funding" },
-    { href: "/login", label: "Login" },
 ];
 
 export function Navbar() {
     const [menuOpen, setMenuOpen] = useState(false);
+    const { data: session } = useSession();
+    const user = session?.user ?? null;
 
     return (
         <header className="bg-surface-container-lowest border-b border-outline-variant sticky top-0 z-30">
@@ -43,13 +46,24 @@ export function Navbar() {
                             {link.label}
                         </Link>
                     ))}
-                    <Link
-                        href="/register"
-                        className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                    >
-                        Join as a donor
-                        <CornerDownLeft className="w-4 h-4" aria-hidden="true" />
-                    </Link>
+                    {user ? (
+                        <AuthUser />
+                    ) : (
+                        <>
+                            <Link
+                                href="/login"
+                                className="font-label text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change py-2">
+                                Login
+                            </Link>
+                            <Link
+                                href="/register"
+                                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                            >
+                                Join as a donor
+                                <CornerDownLeft className="w-4 h-4" aria-hidden="true" />
+                            </Link>
+                        </>
+                    )}
                 </nav>
 
                 {/* Mobile Menu Toggle */}
@@ -81,13 +95,25 @@ export function Navbar() {
                         {link.label}
                     </Link>
                 ))}
-                <Link
-                    href="/register"
-                    className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg mt-2"
-                >
-                    Join as a donor
-                    <CornerDownLeft className="w-4 h-4" aria-hidden="true" />
-                </Link>
+                {user ? (
+                    <AuthUser />
+                ) : (
+                    <>
+                        <Link
+                            href="/login"
+                            className="min-h-[44px] flex items-center px-3 rounded font-label text-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
+                        >
+                            Login
+                        </Link>
+                        <Link
+                            href="/register"
+                            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg mt-2"
+                        >
+                            Join as a donor
+                            <CornerDownLeft className="w-4 h-4" aria-hidden="true" />
+                        </Link>
+                    </>
+                )}
             </nav>
         </header>
     );
