@@ -1,13 +1,13 @@
 "use client";
 
 import { FormEvent, useEffect, useReducer, useState } from "react";
-import { authClient } from "../../lib/auth-client";
+import { authClient } from "../../app/lib/auth-client";
 import {
     type DistrictOption,
     initialLocationState,
     locationReducer,
     validateLocationSelection,
-} from "./location-state";
+} from "../../lib/actions/location-state";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
 

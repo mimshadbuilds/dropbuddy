@@ -21,11 +21,13 @@
   --color-surface: #F8F9FF;
   --color-surface-container-lowest: #FFFFFF;
   --color-surface-container-low: #EFF4FF;
+  --color-surface-container: #E5EEFF;
   --color-on-surface: #0B1C30;
   --color-on-surface-variant: #38485D;
   --color-outline: #68788F;
   --color-outline-variant: #B7C8E1;
   --color-success: #006D30;
+  --color-tertiary: #00508B;
 
   --font-display: var(--font-alata);
   --font-headline: var(--font-alata);
