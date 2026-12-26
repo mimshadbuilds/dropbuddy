@@ -142,7 +142,7 @@ The project is a **starter scaffold only**. This is the complete inventory:
 | `src/app/` | Default `layout.tsx`, `page.tsx` (template home), `globals.css` (Tailwind v4 `@import` + `@theme`), `favicon.ico` |
 | `.env.local` | Exists, **empty** |
 | `AGENTS.md` | Auto-generated Next.js agent block (preserve — see root `AGENTS.md`) |
-| shadcn/ui, Lucide, sonner, auth, API layer, feature folders | **Not present** — client UI libraries approved under `AP-22`, installed during frontend implementation |
+| shadcn/ui, Lucide, sonner, Framer Motion, auth, API layer, feature folders | **Not present** — client UI libraries approved under `AP-22`, installed during frontend implementation |
 
 ### 5.2 `server/` — Express 5 scaffold
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { Phone, Mail, Send } from "lucide-react";
 
 export function ContactSection() {
@@ -15,7 +16,13 @@ export function ContactSection() {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
                     {/* Left column: heading, supporting text, contact card */}
-                    <div className="lg:col-span-5 flex flex-col gap-6">
+                    <motion.div
+                        initial={{ opacity: 0, y: 24 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true, amount: 0.25 }}
+                        transition={{ duration: 0.5, ease: "easeOut" }}
+                        className="lg:col-span-5 flex flex-col gap-6"
+                    >
                         <div>
                             <h2
                                 id="contact-heading"
@@ -75,10 +82,16 @@ export function ContactSection() {
                                 </div>
                             </div>
                         </div>
-                    </div>
+                    </motion.div>
 
                     {/* Right column: contact form */}
-                    <div className="lg:col-span-7">
+                    <motion.div
+                        initial={{ opacity: 0, y: 24 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true, amount: 0.25 }}
+                        transition={{ duration: 0.5, delay: 0.15, ease: "easeOut" }}
+                        className="lg:col-span-7"
+                    >
                         <div className="bg-surface border border-outline-variant rounded-md p-6 sm:p-8">
                             <form
                                 className="flex flex-col gap-5"
@@ -165,7 +178,7 @@ export function ContactSection() {
                                 </div>
                             </form>
                         </div>
-                    </div>
+                    </motion.div>
                 </div>
             </div>
         </section>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import { Droplet, X, Info, Bot, Send, MessageCircle } from "lucide-react";
 
 const GREETING =
@@ -54,9 +55,12 @@ export function Chatbot() {
     return (
         <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-3 max-w-[calc(100vw-2rem)]">
             {open && (
-                <section
+                <motion.section
                     role="dialog"
                     aria-label="dropbuddy AI Blood Donation Assistant"
+                    initial={{ opacity: 0, y: 16, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.2, ease: "easeOut" }}
                     className="w-[360px] sm:w-[390px] max-w-full bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex flex-col shadow-[0_8px_24px_rgba(11,28,48,0.08)]"
                 >
                     {/* Header */}
@@ -195,14 +199,17 @@ export function Chatbot() {
                             />
                         </button>
                     </form>
-                </section>
+                </motion.section>
             )}
 
             {/* Launcher */}
-            <button
+            <motion.button
                 type="button"
                 aria-label="Open dropbuddy AI Assistant"
                 aria-expanded={open}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, delay: 0.5, ease: "easeOut" }}
                 onClick={() => setOpen((o) => !o)}
                 className="min-h-12 px-4 py-2.5 rounded-full bg-primary hover:bg-primary-container text-on-primary border border-primary-container font-label text-label-lg inline-flex items-center gap-2 transition-colors duration-state-change ease-state-change focus:outline-none focus:ring-2 focus:ring-primary">
                 <MessageCircle
@@ -210,7 +217,7 @@ export function Chatbot() {
                     aria-hidden="true"
                 />
                 <span>Ask dropbuddy AI</span>
-            </button>
+            </motion.button>
         </div>
     );
 }

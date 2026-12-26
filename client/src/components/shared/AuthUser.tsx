@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ChevronDown, LogOut } from "lucide-react";
@@ -21,28 +21,9 @@ export function AuthUser() {
     const router = useRouter();
     const { data: session } = useSession();
     const user = session?.user;
+
     const [menuOpen, setMenuOpen] = useState(false);
     const [signingOut, setSigningOut] = useState(false);
-    const wrapperRef = useRef<HTMLDivElement>(null);
-
-    // Close the menu on outside click or Escape.
-    useEffect(() => {
-        if (!menuOpen) return;
-        function onMouseDown(event: MouseEvent) {
-            if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
-                setMenuOpen(false);
-            }
-        }
-        function onKeyDown(event: KeyboardEvent) {
-            if (event.key === "Escape") setMenuOpen(false);
-        }
-        document.addEventListener("mousedown", onMouseDown);
-        document.addEventListener("keydown", onKeyDown);
-        return () => {
-            document.removeEventListener("mousedown", onMouseDown);
-            document.removeEventListener("keydown", onKeyDown);
-        };
-    }, [menuOpen]);
 
     async function handleSignOut() {
         setSigningOut(true);
@@ -66,7 +47,7 @@ export function AuthUser() {
     const initial = (user.name ?? "U").charAt(0).toUpperCase();
 
     return (
-        <div ref={wrapperRef} className="relative">
+        <div className="relative">
             <button
                 type="button"
                 aria-label="Account menu"
@@ -110,8 +91,7 @@ export function AuthUser() {
                         role="menuitem"
                         disabled={signingOut}
                         onClick={handleSignOut}
-                        className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded text-on-surface hover:bg-surface-container-low font-label text-label-lg text-left transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
-                    >
+                        className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded text-on-surface hover:bg-primary hover:text-white font-label text-label-lg text-left transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60 disabled:cursor-not-allowed">
                         <LogOut className="w-4 h-4" aria-hidden="true" />
                         {signingOut ? "Signing out…" : "Sign out"}
                     </button>

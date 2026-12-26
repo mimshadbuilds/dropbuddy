@@ -22,7 +22,7 @@
 | `packageManager: bun@1.5.0`, `bun.lock` | Bun declared | **Bun is the only package manager** (APPROVED) |
 | `AGENTS.md` | Auto-generated Next.js 16 agent block | **Preserved verbatim** — see root `AGENTS.md` |
 | `.env.local` | Empty | Receives `NEXT_PUBLIC_*` values per `docs/system-architecture.md` §5.3 |
-| shadcn/ui, Lucide, sonner, auth, API layer, feature folders | Absent | Client UI libraries **APPROVED — `AP-22`** (installed during frontend implementation, not covered by `AP-14`); auth/API/feature folders added during implementation |
+| shadcn/ui, Lucide, sonner, Framer Motion, auth, API layer, feature folders | Absent | Client UI libraries **APPROVED — `AP-22`** (installed during frontend implementation, not covered by `AP-14`); auth/API/feature folders added during implementation |
 
 ---
 
@@ -145,6 +145,7 @@ sequenceDiagram
 - **shadcn/ui** is the component base (**APPROVED — `AP-22`**, ParcelPro standard): components are added **selectively as features need them — never generated in bulk**.
 - **Lucide React** for icons (**APPROVED — `AP-22`**).
 - **`sonner` for toasts is MANDATORY (`AP-22`):** **every form submission** shows appropriate **success or failure feedback** through a toast, and **any operation that requires user notification** uses Sonner — no silent submissions.
+- **`framer-motion` for section motion (`APPROVED — AP-22`):** homepage sections use one simple pattern — `initial` (opacity 0, y +24) → `whileInView` (once), or `animate` for the above-the-fold hero, with staggered delays for card grids; `MotionConfig reducedMotion="user"` in the root layout disables transform animations for reduced-motion users.
 - Status/role badges are centralized components (`StatusBadge`, `RoleBadge`) so enum values live in one place — all lowercase per `AP-18`.
 - Forms show server `details[]` field errors from the validation envelope (`docs/api-design.md` §2.2).
 - No client-side business-rule enforcement beyond required-field feedback — every rule is re-checked by the server.
