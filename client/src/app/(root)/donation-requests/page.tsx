@@ -1,4 +1,4 @@
-import { DonationRequests } from "@/components/requests/DonationRequests";
+import { DonationRequests } from "@/components/donation/DonationRequests";
 
 export const metadata = {
     title: "Donation Requests — dropbuddy",
