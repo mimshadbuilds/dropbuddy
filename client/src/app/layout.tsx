@@ -21,13 +21,13 @@ const alata = Alata({
 const instrumentSans = Instrument_Sans({
   variable: "--font-instrument-sans",
   subsets: ["latin"],
-  weight: "400",
+  weight: ["400", "600"],
 });
 
 const sourceCodePro = Source_Code_Pro({
   variable: "--font-source-code-pro",
   subsets: ["latin"],
-  weight: "400",
+  weight: "600",
 });
 
 export const metadata: Metadata = {

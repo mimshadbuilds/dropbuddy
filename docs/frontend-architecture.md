@@ -59,7 +59,8 @@ client/src/
 │           ├── page.tsx · users/page.tsx · requests/page.tsx · payments/page.tsx · funding/page.tsx
 ├── components/
 │   ├── ui/                         # shadcn/ui primitives (AP-22 — added selectively, never in bulk)
-│   ├── landing/                    # Navbar, Footer, HeroSection, StaticSections
+│   ├── landing/                    # Navbar, Footer — shared across public pages
+│   ├── home/                       # Hero, FeaturedContent — homepage-only sections
 │   ├── auth/                       # LoginForm, RegisterForm
 │   ├── dashboard/                  # DashboardShell, PageHeader, DataTable, Pagination, StatCard, EmptyState, ListFilters, RoleBadge
 │   ├── requests/                   # RequestCard, RequestForm, StatusBadge, ConfirmButton

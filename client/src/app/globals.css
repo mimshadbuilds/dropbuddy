@@ -25,6 +25,7 @@
   --color-on-surface-variant: #38485D;
   --color-outline: #68788F;
   --color-outline-variant: #B7C8E1;
+  --color-success: #006D30;
 
   --font-display: var(--font-alata);
   --font-headline: var(--font-alata);
@@ -33,15 +34,55 @@
   --font-label: var(--font-instrument-sans);
   --font-mono: var(--font-source-code-pro);
 
+  /* Typography — dropbuddy_design_system.md (size / line-height / letter-spacing / weight) */
+  --text-display-lg: 48px;
+  --text-display-lg--line-height: 56px;
+  --text-display-lg--letter-spacing: -0.5px;
+  --text-display-lg--font-weight: 400;
+  --text-display-lg-mobile: 32px;
+  --text-display-lg-mobile--line-height: 40px;
+  --text-display-lg-mobile--letter-spacing: -0.25px;
+  --text-display-lg-mobile--font-weight: 400;
+  --text-headline-lg: 36px;
+  --text-headline-lg--line-height: 44px;
+  --text-headline-lg--letter-spacing: -0.25px;
+  --text-headline-lg--font-weight: 400;
+  --text-headline-lg-mobile: 28px;
+  --text-headline-lg-mobile--line-height: 36px;
+  --text-headline-lg-mobile--font-weight: 400;
+  --text-headline-md: 24px;
+  --text-headline-md--line-height: 32px;
+  --text-headline-md--font-weight: 400;
   --text-title-lg: 20px;
   --text-title-lg--line-height: 28px;
+  --text-title-lg--font-weight: 600;
+  --text-title-md: 16px;
+  --text-title-md--line-height: 24px;
+  --text-title-md--font-weight: 600;
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 24px;
+  --text-body-lg--font-weight: 400;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 20px;
+  --text-body-md--font-weight: 400;
   --text-label-lg: 14px;
   --text-label-lg--line-height: 20px;
   --text-label-lg--letter-spacing: 0.1px;
+  --text-label-lg--font-weight: 600;
+  --text-label-sm: 12px;
+  --text-label-sm--line-height: 16px;
+  --text-label-sm--letter-spacing: 0.2px;
+  --text-label-sm--font-weight: 600;
+  --text-mono-md: 13px;
+  --text-mono-md--line-height: 18px;
+  --text-mono-md--font-weight: 600;
 
+  /* Radius — design system: sm 6px, DEFAULT 8px, md 12px, lg 16px, xl 24px */
   --radius: 8px;
+  --radius-sm: 6px;
   --radius-md: 12px;
   --radius-lg: 16px;
+  --radius-xl: 24px;
 }
 
 @utility duration-state-change {
@@ -49,7 +90,8 @@
 }
 
 @utility ease-state-change {
-  transition-timing-function: cubic-bezier(0.2, 0, 1);
+  /* dropbuddy_design_system.md → motion.state-change.timingFunction */
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
 /* DropBuddy is a light-only design (Stitch reference: body = bg-surface

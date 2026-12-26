@@ -9,7 +9,7 @@ const NAV_LINKS = [
     { href: "/donation-requests", label: "Donation requests" },
     { href: "/search", label: "Search donors" },
     { href: "/funding", label: "Funding" },
-    { href: "/sign-in", label: "Login" },
+    { href: "/login", label: "Login" },
 ];
 
 export function Navbar() {
