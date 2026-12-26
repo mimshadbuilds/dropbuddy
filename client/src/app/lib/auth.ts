@@ -9,6 +9,8 @@ const db = client.db('dropbuddyDB');
 export const auth = betterAuth({
     emailAndPassword: { 
     enabled: true, 
+    // Sign-up never creates a session — the user is sent to /login to sign in.
+    autoSignIn: false,
     },
 
     user: {

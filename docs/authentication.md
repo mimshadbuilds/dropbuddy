@@ -73,7 +73,7 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,           // matches ParcelPro
-    // autoSignIn: default
+    autoSignIn: false,              // sign-up creates no session → user signs in on /login
   },
   user: {
     additionalFields: {

@@ -1,8 +1,9 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useEffect, useReducer, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
     User,
     Upload,
@@ -18,11 +19,11 @@ import {
     CheckCircle2,
     AlertTriangle,
 } from "lucide-react";
+import { toast } from "sonner";
 import { signUp } from "../../app/lib/auth-client";
 import {
     type DistrictOption,
-    initialLocationState,
-    locationReducer,
+    type UpazilaOption,
     validateLocationSelection,
 } from "../../lib/actions/location-state";
 
@@ -52,19 +53,13 @@ function fieldBorder(bad?: string) {
         : "border-outline-variant focus:border-primary focus:ring-2 focus:ring-primary/20";
 }
 
-function FieldError({ message }: { message?: string }) {
-    if (!message) return null;
-    return (
-        <span role="alert" className="font-body text-body-md text-error flex items-center gap-1.5">
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>{message}</span>
-        </span>
-    );
-}
-
 export function RegisterForm() {
-    const [location, dispatch] = useReducer(locationReducer, initialLocationState);
+    const router = useRouter();
+
     const [districts, setDistricts] = useState<DistrictOption[]>([]);
+    const [district, setDistrict] = useState<DistrictOption | null>(null);
+    const [upazila, setUpazila] = useState("");
+    const [upazilas, setUpazilas] = useState<UpazilaOption[]>([]);
     const [locationError, setLocationError] = useState<string | null>(null);
 
     const [name, setName] = useState("");
@@ -83,7 +78,7 @@ export function RegisterForm() {
     const [success, setSuccess] = useState(false);
     const [submitting, setSubmitting] = useState(false);
 
-    // 1. Load the district list once when the form mounts.
+    // Load the district list once when the form mounts.
     useEffect(() => {
         let cancelled = false;
         (async () => {
@@ -103,10 +98,9 @@ export function RegisterForm() {
         };
     }, []);
 
-    // 3. Fetch the selected district's upazilas whenever the district
-    //    changes (the reducer has already cleared the previous upazila).
+    // Fetch the upazilas of the selected district; changing the district
+    // aborts the previous request so a stale response is ignored.
     useEffect(() => {
-        const district = location.district;
         if (!district) return;
         const controller = new AbortController();
         (async () => {
@@ -116,10 +110,8 @@ export function RegisterForm() {
                     { signal: controller.signal },
                 );
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const body = (await res.json()) as Envelope<
-                    { id: string; districtId: string; name: string }[]
-                >;
-                dispatch({ type: "upazilaLoaded", upazilas: body.data ?? [] });
+                const body = (await res.json()) as Envelope<UpazilaOption[]>;
+                setUpazilas(body.data ?? []);
                 setLocationError(null);
             } catch {
                 if (!controller.signal.aborted) {
@@ -128,7 +120,15 @@ export function RegisterForm() {
             }
         })();
         return () => controller.abort();
-    }, [location.district]);
+    }, [district]);
+
+    // Sign-up creates no session (autoSignIn: false) — after a short moment
+    // on the success banner, continue to the login page.
+    useEffect(() => {
+        if (!success) return;
+        const timer = setTimeout(() => router.push("/login"), 1200);
+        return () => clearTimeout(timer);
+    }, [success, router]);
 
     function clearError(key: keyof FieldErrors) {
         setErrors((prev) => {
@@ -140,14 +140,14 @@ export function RegisterForm() {
         setFormError(null);
     }
 
-    // Avatar preview (client-side only — the reference never submits the file)
-    function onAvatarChange(event: ChangeEvent<HTMLInputElement>) {
-        const file = event.target.files?.[0];
+    // Preview only — the reference never submits the file.
+    function onAvatarChange(e: ChangeEvent<HTMLInputElement>) {
+        const file = e.target.files?.[0];
         setAvatarError(null);
         if (!file) return;
         if (file.size > 2 * 1024 * 1024) {
             setAvatarError("Image must be smaller than 2MB.");
-            event.target.value = "";
+            e.target.value = "";
             return;
         }
         const reader = new FileReader();
@@ -176,11 +176,10 @@ export function RegisterForm() {
 
         if (!bloodGroup) next.bloodGroup = "Please select your blood group.";
 
-        if (!location.district) {
+        if (!district) {
             next.district = "Select your district.";
         } else {
-            // Upazila must be chosen and belong to the selected district.
-            const locationMessage = validateLocationSelection(location);
+            const locationMessage = validateLocationSelection({ district, upazila, upazilas });
             if (locationMessage) next.upazila = locationMessage;
         }
 
@@ -202,29 +201,35 @@ export function RegisterForm() {
         const found = validate();
         setErrors(found);
         if (Object.keys(found).length > 0) {
-            setFormError("Please fix the highlighted fields before submitting.");
+            const message = "Please fix the highlighted fields before submitting.";
+            setFormError(message);
+            toast.error(message);
             return;
         }
-        if (!location.district) return; // unreachable — narrows the type below
+        if (!district) return; // unreachable — narrows the type below
 
         setSubmitting(true);
         try {
-            // The sign-up request carries location + blood group (lowercase, AP-18).
             const { error } = await signUp.email({
                 name: name.trim(),
                 email: email.trim(),
                 password,
-                district: location.district.name,
-                upazila: location.upazila,
-                bloodGroup: bloodGroup.toLowerCase(),
+                district: district.name,
+                upazila,
+                bloodGroup: bloodGroup.toLowerCase(), // lowercase values (AP-18)
             });
             if (error) {
-                setFormError(error.message ?? "Registration failed.");
+                const message = error.message ?? "Registration failed.";
+                setFormError(message);
+                toast.error(message);
                 return;
             }
             setSuccess(true);
+            toast.success("Registration complete! Your donor profile is ready.");
         } catch {
-            setFormError("Registration failed. Please try again.");
+            const message = "Registration failed. Please try again.";
+            setFormError(message);
+            toast.error(message);
         } finally {
             setSubmitting(false);
         }
@@ -279,8 +284,7 @@ export function RegisterForm() {
                     {success && (
                         <div
                             role="status"
-                            className="mb-5 rounded border border-success/30 bg-success-container px-4 py-3 text-on-success-container flex items-start gap-2.5"
-                        >
+                            className="mb-5 rounded border border-success/30 bg-success-container px-4 py-3 text-on-success-container flex items-start gap-2.5">
                             <CheckCircle2
                                 className="w-4 h-4 shrink-0 mt-0.5 text-success"
                                 aria-hidden="true"
@@ -338,7 +342,15 @@ export function RegisterForm() {
                                     </span>
                                 </div>
                             </div>
-                            <FieldError message={avatarError ?? undefined} />
+                            {avatarError && (
+                                <span
+                                    role="alert"
+                                    className="font-body text-body-md text-error flex items-center gap-1.5"
+                                >
+                                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span>{avatarError}</span>
+                                </span>
+                            )}
                         </div>
 
                         {/* Name & email */}
@@ -373,7 +385,15 @@ export function RegisterForm() {
                                         className={`${inputBase} pr-3.5 ${fieldBorder(errors.name)}`}
                                     />
                                 </div>
-                                <FieldError message={errors.name} />
+                                {errors.name && (
+                                    <span
+                                        role="alert"
+                                        className="font-body text-body-md text-error flex items-center gap-1.5"
+                                    >
+                                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                        <span>{errors.name}</span>
+                                    </span>
+                                )}
                             </div>
 
                             <div className="flex flex-col gap-1.5">
@@ -407,7 +427,15 @@ export function RegisterForm() {
                                         className={`${inputBase} pr-3.5 ${fieldBorder(errors.email)}`}
                                     />
                                 </div>
-                                <FieldError message={errors.email} />
+                                {errors.email && (
+                                    <span
+                                        role="alert"
+                                        className="font-body text-body-md text-error flex items-center gap-1.5"
+                                    >
+                                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                        <span>{errors.email}</span>
+                                    </span>
+                                )}
                             </div>
                         </div>
 
@@ -445,7 +473,15 @@ export function RegisterForm() {
                                     );
                                 })}
                             </div>
-                            <FieldError message={errors.bloodGroup} />
+                            {errors.bloodGroup && (
+                                <span
+                                    role="alert"
+                                    className="font-body text-body-md text-error flex items-center gap-1.5"
+                                >
+                                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span>{errors.bloodGroup}</span>
+                                </span>
+                            )}
                         </div>
 
                         {/* District & dependent upazila */}
@@ -469,14 +505,16 @@ export function RegisterForm() {
                                         name="district"
                                         required
                                         aria-invalid={errors.district ? true : undefined}
-                                        value={location.district?.id ?? ""}
+                                        value={district?.id ?? ""}
                                         onChange={(e) => {
-                                            const district = districts.find(
+                                            const picked = districts.find(
                                                 (d) => d.id === e.target.value,
                                             );
-                                            // Selecting a district clears the previous upazila.
-                                            if (district)
-                                                dispatch({ type: "districtChanged", district });
+                                            if (picked) {
+                                                setDistrict(picked);
+                                                setUpazila("");
+                                                setUpazilas([]);
+                                            }
                                             clearError("district");
                                             clearError("upazila");
                                         }}
@@ -490,8 +528,24 @@ export function RegisterForm() {
                                         ))}
                                     </select>
                                 </div>
-                                <FieldError message={errors.district} />
-                                <FieldError message={locationError ?? undefined} />
+                                {errors.district && (
+                                    <span
+                                        role="alert"
+                                        className="font-body text-body-md text-error flex items-center gap-1.5"
+                                    >
+                                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                        <span>{errors.district}</span>
+                                    </span>
+                                )}
+                                {locationError && (
+                                    <span
+                                        role="alert"
+                                        className="font-body text-body-md text-error flex items-center gap-1.5"
+                                    >
+                                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                        <span>{locationError}</span>
+                                    </span>
+                                )}
                             </div>
 
                             <div className="flex flex-col gap-1.5">
@@ -504,13 +558,13 @@ export function RegisterForm() {
                                     </label>
                                     <span
                                         className={`font-label text-label-sm ${
-                                            location.district
+                                            district
                                                 ? "text-primary"
                                                 : "text-on-surface-variant"
                                         }`}
                                     >
-                                        {location.district
-                                            ? `In ${location.district.name}`
+                                        {district
+                                            ? `In ${district.name}`
                                             : "Select district first"}
                                     </span>
                                 </div>
@@ -525,39 +579,40 @@ export function RegisterForm() {
                                         id="register-upazila"
                                         name="upazila"
                                         required
-                                        disabled={
-                                            !location.district || location.upazilas.length === 0
-                                        }
+                                        disabled={!district || upazilas.length === 0}
                                         aria-invalid={errors.upazila ? true : undefined}
-                                        value={location.upazila}
+                                        value={upazila}
                                         onChange={(e) => {
-                                            dispatch({
-                                                type: "upazilaChanged",
-                                                upazila: e.target.value,
-                                            });
+                                            setUpazila(e.target.value);
                                             clearError("upazila");
                                         }}
-                                        className={`${inputBase} pr-9 ${fieldBorder(
-                                            errors.upazila,
-                                        )} ${
-                                            location.district && location.upazilas.length > 0
+                                        className={`${inputBase} pr-9 ${fieldBorder(errors.upazila)} ${
+                                            district && upazilas.length > 0
                                                 ? "bg-surface-container-lowest text-on-surface"
                                                 : "bg-surface-container-low text-on-surface-variant cursor-not-allowed"
                                         }`}
                                     >
                                         <option value="">
-                                            {location.district
-                                                ? `Select upazila in ${location.district.name}`
+                                            {district
+                                                ? `Select upazila in ${district.name}`
                                                 : "Choose a district first"}
                                         </option>
-                                        {location.upazilas.map((u) => (
+                                        {upazilas.map((u) => (
                                             <option key={u.id} value={u.name}>
                                                 {u.name}
                                             </option>
                                         ))}
                                     </select>
                                 </div>
-                                <FieldError message={errors.upazila} />
+                                {errors.upazila && (
+                                    <span
+                                        role="alert"
+                                        className="font-body text-body-md text-error flex items-center gap-1.5"
+                                    >
+                                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                        <span>{errors.upazila}</span>
+                                    </span>
+                                )}
                             </div>
                         </div>
 
@@ -608,7 +663,15 @@ export function RegisterForm() {
                                         )}
                                     </button>
                                 </div>
-                                <FieldError message={errors.password} />
+                                {errors.password && (
+                                    <span
+                                        role="alert"
+                                        className="font-body text-body-md text-error flex items-center gap-1.5"
+                                    >
+                                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                        <span>{errors.password}</span>
+                                    </span>
+                                )}
                             </div>
 
                             <div className="flex flex-col gap-1.5">
@@ -638,9 +701,7 @@ export function RegisterForm() {
                                             setConfirmPassword(e.target.value);
                                             clearError("confirmPassword");
                                         }}
-                                        className={`${inputBase} pr-12 ${fieldBorder(
-                                            errors.confirmPassword,
-                                        )}`}
+                                        className={`${inputBase} pr-12 ${fieldBorder(errors.confirmPassword)}`}
                                     />
                                     <button
                                         type="button"
@@ -660,7 +721,15 @@ export function RegisterForm() {
                                         )}
                                     </button>
                                 </div>
-                                <FieldError message={errors.confirmPassword} />
+                                {errors.confirmPassword && (
+                                    <span
+                                        role="alert"
+                                        className="font-body text-body-md text-error flex items-center gap-1.5"
+                                    >
+                                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                        <span>{errors.confirmPassword}</span>
+                                    </span>
+                                )}
                             </div>
                         </div>
 
