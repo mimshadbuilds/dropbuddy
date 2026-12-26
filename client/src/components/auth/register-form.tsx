@@ -1,7 +1,24 @@
 "use client";
 
-import { FormEvent, useEffect, useReducer, useState } from "react";
-import { authClient } from "../../app/lib/auth-client";
+import { ChangeEvent, FormEvent, useEffect, useReducer, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import {
+    User,
+    Upload,
+    Mail,
+    MapPin,
+    Navigation,
+    Lock,
+    Eye,
+    EyeOff,
+    ArrowRight,
+    Heart,
+    AlertCircle,
+    CheckCircle2,
+    AlertTriangle,
+} from "lucide-react";
+import { signUp } from "../../app/lib/auth-client";
 import {
     type DistrictOption,
     initialLocationState,
@@ -11,10 +28,38 @@ import {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
 
+const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+
+const AVATAR_HINT = "JPG, PNG or WebP (max 2MB)";
+
 interface Envelope<T> {
     success: boolean;
     message: string;
     data: T;
+}
+
+type FieldErrors = Partial<
+    Record<
+        "name" | "email" | "bloodGroup" | "district" | "upazila" | "password" | "confirmPassword",
+        string
+    >
+>;
+
+/** Default vs. invalid border/focus classes (reference swaps these per field). */
+function fieldBorder(bad?: string) {
+    return bad
+        ? "border-error focus:border-error focus:ring-2 focus:ring-error/20"
+        : "border-outline-variant focus:border-primary focus:ring-2 focus:ring-primary/20";
+}
+
+function FieldError({ message }: { message?: string }) {
+    if (!message) return null;
+    return (
+        <span role="alert" className="font-body text-body-md text-error flex items-center gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{message}</span>
+        </span>
+    );
 }
 
 export function RegisterForm() {
@@ -25,8 +70,17 @@ export function RegisterForm() {
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+    const [bloodGroup, setBloodGroup] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
+    const [showConfirm, setShowConfirm] = useState(false);
+    const [avatarPreview, setAvatarPreview] = useState("");
+    const [avatarName, setAvatarName] = useState("");
+    const [avatarError, setAvatarError] = useState<string | null>(null);
+
+    const [errors, setErrors] = useState<FieldErrors>({});
     const [formError, setFormError] = useState<string | null>(null);
-    const [submitted, setSubmitted] = useState(false);
+    const [success, setSuccess] = useState(false);
     const [submitting, setSubmitting] = useState(false);
 
     // 1. Load the district list once when the form mounts.
@@ -76,37 +130,99 @@ export function RegisterForm() {
         return () => controller.abort();
     }, [location.district]);
 
-    const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
+    function clearError(key: keyof FieldErrors) {
+        setErrors((prev) => {
+            if (!(key in prev)) return prev;
+            const next = { ...prev };
+            delete next[key];
+            return next;
+        });
         setFormError(null);
-        setSubmitted(false);
+    }
 
-        const selectionError = validateLocationSelection(location);
-        if (selectionError) {
-            setFormError(selectionError);
+    // Avatar preview (client-side only — the reference never submits the file)
+    function onAvatarChange(event: ChangeEvent<HTMLInputElement>) {
+        const file = event.target.files?.[0];
+        setAvatarError(null);
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) {
+            setAvatarError("Image must be smaller than 2MB.");
+            event.target.value = "";
             return;
         }
-        if (!name.trim() || !email.trim() || !password) {
-            setFormError("Name, email and password are required.");
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            setAvatarPreview(String(e.target?.result ?? ""));
+            setAvatarName(file.name);
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function removeAvatar() {
+        setAvatarPreview("");
+        setAvatarName("");
+        setAvatarError(null);
+    }
+
+    function validate(): FieldErrors {
+        const next: FieldErrors = {};
+
+        if (!name.trim()) next.name = "Full name is required.";
+
+        const trimmedEmail = email.trim();
+        if (!trimmedEmail) next.email = "Email address is required.";
+        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail))
+            next.email = "Enter a valid email address.";
+
+        if (!bloodGroup) next.bloodGroup = "Please select your blood group.";
+
+        if (!location.district) {
+            next.district = "Select your district.";
+        } else {
+            // Upazila must be chosen and belong to the selected district.
+            const locationMessage = validateLocationSelection(location);
+            if (locationMessage) next.upazila = locationMessage;
+        }
+
+        if (password.length < 8) next.password = "At least 8 characters required.";
+
+        if (!confirmPassword) next.confirmPassword = "Please confirm your password.";
+        else if (confirmPassword !== password)
+            next.confirmPassword = "Passwords do not match.";
+
+        return next;
+    }
+
+    const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+
+        setFormError(null);
+        setSuccess(false);
+
+        const found = validate();
+        setErrors(found);
+        if (Object.keys(found).length > 0) {
+            setFormError("Please fix the highlighted fields before submitting.");
             return;
         }
         if (!location.district) return; // unreachable — narrows the type below
 
         setSubmitting(true);
         try {
-            // The sign-up request carries both location values.
-            const { error } = await authClient.signUp.email({
+            // The sign-up request carries location + blood group (lowercase, AP-18).
+            const { error } = await signUp.email({
                 name: name.trim(),
                 email: email.trim(),
                 password,
                 district: location.district.name,
                 upazila: location.upazila,
+                bloodGroup: bloodGroup.toLowerCase(),
             });
             if (error) {
                 setFormError(error.message ?? "Registration failed.");
                 return;
             }
-            setSubmitted(true);
+            setSuccess(true);
         } catch {
             setFormError("Registration failed. Please try again.");
         } finally {
@@ -114,148 +230,464 @@ export function RegisterForm() {
         }
     };
 
-    if (submitted) {
-        return (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-6 text-center">
-                <h1 className="text-xl font-semibold text-emerald-900">
-                    Registration complete
-                </h1>
-                <p className="mt-2 text-sm text-emerald-800">
-                    Your donor account has been created for{" "}
-                    <span className="font-medium">{location.district?.name}</span> /{" "}
-                    <span className="font-medium">{location.upazila}</span>.
-                </p>
-            </div>
-        );
-    }
-
-    const inputClass =
-        "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 " +
-        "placeholder:text-gray-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200";
-    const labelClass = "block text-sm font-medium text-gray-700";
+    const inputBase =
+        "min-h-[44px] w-full rounded border bg-surface-container-lowest pl-10 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 transition-colors duration-state-change ease-state-change focus:outline-none";
 
     return (
-        <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-            <h1 className="text-xl font-semibold text-gray-900">Create an account</h1>
-            <p className="mt-1 text-sm text-gray-500">
-                Register to view and confirm blood donation requests.
-            </p>
+        <div className="w-full max-w-xl rounded-lg overflow-hidden border border-outline-variant bg-surface-container-lowest">
+            <section
+                aria-label="Donor registration form"
+                className="p-6 flex flex-col justify-center bg-surface-container-lowest"
+            >
+                <div className="w-full max-w-lg mx-auto flex flex-col">
+                    {/* Portal header */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <span className="font-label text-label-sm uppercase tracking-wider text-primary">
+                            Donor Registration
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm">
+                            <Heart className="w-3 h-3" aria-hidden="true" />
+                            Voluntary Network
+                        </span>
+                    </div>
 
-            <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate={false}>
-                <div>
-                    <label htmlFor="name" className={labelClass}>
-                        Full name
-                    </label>
-                    <input
-                        id="name"
-                        type="text"
-                        autoComplete="name"
-                        required
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        className={`mt-1 ${inputClass}`}
-                    />
-                </div>
+                    <div className="flex flex-col gap-1.5 mb-3">
+                        <h1 className="font-headline text-headline-lg-mobile sm:text-headline-lg text-on-surface text-balance">
+                            Join as a donor
+                        </h1>
+                        <p className="font-body text-body-md text-on-surface-variant text-pretty">
+                            Enter your details below to create your DropBuddy
+                            donor account.
+                        </p>
+                    </div>
 
-                <div>
-                    <label htmlFor="email" className={labelClass}>
-                        Email
-                    </label>
-                    <input
-                        id="email"
-                        type="email"
-                        autoComplete="email"
-                        required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className={`mt-1 ${inputClass}`}
-                    />
-                </div>
-
-                <div>
-                    <label htmlFor="password" className={labelClass}>
-                        Password
-                    </label>
-                    <input
-                        id="password"
-                        type="password"
-                        autoComplete="new-password"
-                        required
-                        minLength={8}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className={`mt-1 ${inputClass}`}
-                    />
-                </div>
-
-                <div>
-                    <label htmlFor="district" className={labelClass}>
-                        District
-                    </label>
-                    <select
-                        id="district"
-                        required
-                        value={location.district?.id ?? ""}
-                        onChange={(e) => {
-                            const district = districts.find((d) => d.id === e.target.value);
-                            // Selecting a district clears the previous upazila.
-                            if (district) dispatch({ type: "districtChanged", district });
-                        }}
-                        className={`mt-1 ${inputClass}`}
-                    >
-                        <option value="" disabled>
-                            Select district
-                        </option>
-                        {districts.map((d) => (
-                            <option key={d.id} value={d.id}>
-                                {d.name}
-                            </option>
-                        ))}
-                    </select>
-                    {locationError && (
-                        <p className="mt-1 text-xs text-red-600">{locationError}</p>
+                    {/* Form-level error banner */}
+                    {formError && (
+                        <div
+                            role="alert"
+                            className="mb-5 rounded border border-error/30 bg-error-container px-4 py-3 text-on-error-container flex items-start gap-2.5"
+                        >
+                            <AlertCircle
+                                className="w-4 h-4 shrink-0 mt-0.5 text-error"
+                                aria-hidden="true"
+                            />
+                            <span className="font-body text-body-md">{formError}</span>
+                        </div>
                     )}
+
+                    {/* Form-level success banner */}
+                    {success && (
+                        <div
+                            role="status"
+                            className="mb-5 rounded border border-success/30 bg-success-container px-4 py-3 text-on-success-container flex items-start gap-2.5"
+                        >
+                            <CheckCircle2
+                                className="w-4 h-4 shrink-0 mt-0.5 text-success"
+                                aria-hidden="true"
+                            />
+                            <span className="font-body text-body-md">
+                                Registration complete! Your donor profile is ready.
+                            </span>
+                        </div>
+                    )}
+
+                    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
+                        {/* Avatar image upload */}
+                        <div className="flex flex-col gap-1.5">
+                            <span className="font-label text-label-lg text-on-surface">
+                                Profile photo
+                            </span>
+                            <div className="flex flex-wrap items-center gap-4 p-3 rounded border border-outline-variant bg-surface">
+                                <div className="relative w-14 h-14 rounded-full bg-surface-container-lowest border border-outline-variant flex items-center justify-center overflow-hidden shrink-0 text-on-surface-variant">
+                                    {avatarPreview ? (
+                                        <Image
+                                            src={avatarPreview}
+                                            alt="Uploaded avatar preview"
+                                            fill
+                                            sizes="56px"
+                                            className="object-cover"
+                                        />
+                                    ) : (
+                                        <User className="w-6 h-6" aria-hidden="true" />
+                                    )}
+                                </div>
+                                <div className="flex-1 min-w-[180px] flex flex-col gap-1.5">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <label className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-label text-label-lg cursor-pointer transition-colors duration-state-change ease-state-change hover:bg-surface-container-low focus-within:ring-2 focus-within:ring-primary">
+                                            <Upload className="w-4 h-4" aria-hidden="true" />
+                                            <span>Upload photo</span>
+                                            <input
+                                                type="file"
+                                                accept="image/png,image/jpeg,image/webp"
+                                                onChange={onAvatarChange}
+                                                className="sr-only"
+                                            />
+                                        </label>
+                                        {avatarPreview && (
+                                            <button
+                                                type="button"
+                                                onClick={removeAvatar}
+                                                className="inline-flex items-center justify-center min-h-[44px] px-3 py-2 rounded text-on-surface-variant hover:text-error font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                            >
+                                                Remove
+                                            </button>
+                                        )}
+                                    </div>
+                                    <span className="font-body text-body-md text-on-surface-variant">
+                                        {avatarName || AVATAR_HINT}
+                                    </span>
+                                </div>
+                            </div>
+                            <FieldError message={avatarError ?? undefined} />
+                        </div>
+
+                        {/* Name & email */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="flex flex-col gap-1.5">
+                                <label
+                                    htmlFor="register-name"
+                                    className="font-label text-label-lg text-on-surface"
+                                >
+                                    Full name
+                                </label>
+                                <div className="relative flex items-center">
+                                    <span
+                                        aria-hidden="true"
+                                        className="absolute left-3.5 text-on-surface-variant pointer-events-none flex items-center"
+                                    >
+                                        <User className="w-4 h-4" />
+                                    </span>
+                                    <input
+                                        id="register-name"
+                                        name="name"
+                                        type="text"
+                                        autoComplete="name"
+                                        required
+                                        placeholder="e.g. Nadia Rahman"
+                                        aria-invalid={errors.name ? true : undefined}
+                                        value={name}
+                                        onChange={(e) => {
+                                            setName(e.target.value);
+                                            clearError("name");
+                                        }}
+                                        className={`${inputBase} pr-3.5 ${fieldBorder(errors.name)}`}
+                                    />
+                                </div>
+                                <FieldError message={errors.name} />
+                            </div>
+
+                            <div className="flex flex-col gap-1.5">
+                                <label
+                                    htmlFor="register-email"
+                                    className="font-label text-label-lg text-on-surface"
+                                >
+                                    Email address
+                                </label>
+                                <div className="relative flex items-center">
+                                    <span
+                                        aria-hidden="true"
+                                        className="absolute left-3.5 text-on-surface-variant pointer-events-none flex items-center"
+                                    >
+                                        <Mail className="w-4 h-4" />
+                                    </span>
+                                    <input
+                                        id="register-email"
+                                        name="email"
+                                        type="email"
+                                        inputMode="email"
+                                        autoComplete="email"
+                                        required
+                                        placeholder="you@example.com"
+                                        aria-invalid={errors.email ? true : undefined}
+                                        value={email}
+                                        onChange={(e) => {
+                                            setEmail(e.target.value);
+                                            clearError("email");
+                                        }}
+                                        className={`${inputBase} pr-3.5 ${fieldBorder(errors.email)}`}
+                                    />
+                                </div>
+                                <FieldError message={errors.email} />
+                            </div>
+                        </div>
+
+                        {/* Blood group selector */}
+                        <div className="flex flex-col gap-1.5">
+                            <span
+                                id="blood-group-label"
+                                className="font-label text-label-lg text-on-surface">
+                                Blood group
+                            </span>
+                            <div
+                                role="radiogroup"
+                                aria-labelledby="blood-group-label"
+                                className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+                                {BLOOD_GROUPS.map((group) => {
+                                    const selected = bloodGroup === group;
+                                    return (
+                                        <button
+                                            key={group}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={selected}
+                                            onClick={() => {
+                                                setBloodGroup(group);
+                                                clearError("bloodGroup");
+                                            }}
+                                            className={`min-h-[44px] rounded border font-mono text-mono-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                                                selected
+                                                    ? "border-primary bg-primary-tint text-primary font-semibold"
+                                                    : "border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low"
+                                            }`}
+                                        >
+                                            {group}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            <FieldError message={errors.bloodGroup} />
+                        </div>
+
+                        {/* District & dependent upazila */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="flex flex-col gap-1.5">
+                                <label
+                                    htmlFor="register-district"
+                                    className="font-label text-label-lg text-on-surface"
+                                >
+                                    District
+                                </label>
+                                <div className="relative flex items-center">
+                                    <span
+                                        aria-hidden="true"
+                                        className="absolute left-3.5 text-on-surface-variant pointer-events-none flex items-center"
+                                    >
+                                        <MapPin className="w-4 h-4" />
+                                    </span>
+                                    <select
+                                        id="register-district"
+                                        name="district"
+                                        required
+                                        aria-invalid={errors.district ? true : undefined}
+                                        value={location.district?.id ?? ""}
+                                        onChange={(e) => {
+                                            const district = districts.find(
+                                                (d) => d.id === e.target.value,
+                                            );
+                                            // Selecting a district clears the previous upazila.
+                                            if (district)
+                                                dispatch({ type: "districtChanged", district });
+                                            clearError("district");
+                                            clearError("upazila");
+                                        }}
+                                        className={`${inputBase} pr-9 ${fieldBorder(errors.district)}`}
+                                    >
+                                        <option value="">Select district</option>
+                                        {districts.map((d) => (
+                                            <option key={d.id} value={d.id}>
+                                                {d.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <FieldError message={errors.district} />
+                                <FieldError message={locationError ?? undefined} />
+                            </div>
+
+                            <div className="flex flex-col gap-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                    <label
+                                        htmlFor="register-upazila"
+                                        className="font-label text-label-lg text-on-surface"
+                                    >
+                                        Upazila
+                                    </label>
+                                    <span
+                                        className={`font-label text-label-sm ${
+                                            location.district
+                                                ? "text-primary"
+                                                : "text-on-surface-variant"
+                                        }`}
+                                    >
+                                        {location.district
+                                            ? `In ${location.district.name}`
+                                            : "Select district first"}
+                                    </span>
+                                </div>
+                                <div className="relative flex items-center">
+                                    <span
+                                        aria-hidden="true"
+                                        className="absolute left-3.5 text-on-surface-variant pointer-events-none flex items-center"
+                                    >
+                                        <Navigation className="w-4 h-4" />
+                                    </span>
+                                    <select
+                                        id="register-upazila"
+                                        name="upazila"
+                                        required
+                                        disabled={
+                                            !location.district || location.upazilas.length === 0
+                                        }
+                                        aria-invalid={errors.upazila ? true : undefined}
+                                        value={location.upazila}
+                                        onChange={(e) => {
+                                            dispatch({
+                                                type: "upazilaChanged",
+                                                upazila: e.target.value,
+                                            });
+                                            clearError("upazila");
+                                        }}
+                                        className={`${inputBase} pr-9 ${fieldBorder(
+                                            errors.upazila,
+                                        )} ${
+                                            location.district && location.upazilas.length > 0
+                                                ? "bg-surface-container-lowest text-on-surface"
+                                                : "bg-surface-container-low text-on-surface-variant cursor-not-allowed"
+                                        }`}
+                                    >
+                                        <option value="">
+                                            {location.district
+                                                ? `Select upazila in ${location.district.name}`
+                                                : "Choose a district first"}
+                                        </option>
+                                        {location.upazilas.map((u) => (
+                                            <option key={u.id} value={u.name}>
+                                                {u.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <FieldError message={errors.upazila} />
+                            </div>
+                        </div>
+
+                        {/* Password & confirm password */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="flex flex-col gap-1.5">
+                                <label
+                                    htmlFor="register-password"
+                                    className="font-label text-label-lg text-on-surface"
+                                >
+                                    Password
+                                </label>
+                                <div className="relative flex items-center">
+                                    <span
+                                        aria-hidden="true"
+                                        className="absolute left-3.5 text-on-surface-variant pointer-events-none flex items-center"
+                                    >
+                                        <Lock className="w-4 h-4" />
+                                    </span>
+                                    <input
+                                        id="register-password"
+                                        name="password"
+                                        type={showPassword ? "text" : "password"}
+                                        autoComplete="new-password"
+                                        required
+                                        placeholder="Min. 8 characters"
+                                        aria-invalid={errors.password ? true : undefined}
+                                        value={password}
+                                        onChange={(e) => {
+                                            setPassword(e.target.value);
+                                            clearError("password");
+                                        }}
+                                        className={`${inputBase} pr-12 ${fieldBorder(errors.password)}`}
+                                    />
+                                    <button
+                                        type="button"
+                                        aria-label={
+                                            showPassword ? "Hide password" : "Show password"
+                                        }
+                                        aria-pressed={showPassword}
+                                        onClick={() => setShowPassword((v) => !v)}
+                                        className="absolute right-0.5 inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                    >
+                                        {showPassword ? (
+                                            <EyeOff className="w-4 h-4" aria-hidden="true" />
+                                        ) : (
+                                            <Eye className="w-4 h-4" aria-hidden="true" />
+                                        )}
+                                    </button>
+                                </div>
+                                <FieldError message={errors.password} />
+                            </div>
+
+                            <div className="flex flex-col gap-1.5">
+                                <label
+                                    htmlFor="register-confirm-password"
+                                    className="font-label text-label-lg text-on-surface"
+                                >
+                                    Confirm password
+                                </label>
+                                <div className="relative flex items-center">
+                                    <span
+                                        aria-hidden="true"
+                                        className="absolute left-3.5 text-on-surface-variant pointer-events-none flex items-center"
+                                    >
+                                        <Lock className="w-4 h-4" />
+                                    </span>
+                                    <input
+                                        id="register-confirm-password"
+                                        name="confirmPassword"
+                                        type={showConfirm ? "text" : "password"}
+                                        autoComplete="new-password"
+                                        required
+                                        placeholder="Re-enter password"
+                                        aria-invalid={errors.confirmPassword ? true : undefined}
+                                        value={confirmPassword}
+                                        onChange={(e) => {
+                                            setConfirmPassword(e.target.value);
+                                            clearError("confirmPassword");
+                                        }}
+                                        className={`${inputBase} pr-12 ${fieldBorder(
+                                            errors.confirmPassword,
+                                        )}`}
+                                    />
+                                    <button
+                                        type="button"
+                                        aria-label={
+                                            showConfirm
+                                                ? "Hide confirm password"
+                                                : "Show confirm password"
+                                        }
+                                        aria-pressed={showConfirm}
+                                        onClick={() => setShowConfirm((v) => !v)}
+                                        className="absolute right-0.5 inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                    >
+                                        {showConfirm ? (
+                                            <EyeOff className="w-4 h-4" aria-hidden="true" />
+                                        ) : (
+                                            <Eye className="w-4 h-4" aria-hidden="true" />
+                                        )}
+                                    </button>
+                                </div>
+                                <FieldError message={errors.confirmPassword} />
+                            </div>
+                        </div>
+
+                        {/* Primary action */}
+                        <button
+                            type="submit"
+                            disabled={submitting}
+                            className="mt-2 inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-5 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                            {submitting ? "Creating account…" : "Join as a donor"}
+                            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                    </form>
+
+                    {/* Existing user sign-in link */}
+                    <div className="mt-3 pt-3 border-t border-outline-variant text-center">
+                        <p className="font-body text-body-md text-on-surface-variant flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1">
+                            <span>Already have an account?</span>
+                            <Link
+                                href="/login"
+                                className="inline-flex items-center min-h-[44px] px-1 font-label text-label-lg text-primary hover:text-primary-container hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+                                Log in
+                            </Link>
+                        </p>
+                    </div>
                 </div>
-
-                <div>
-                    <label htmlFor="upazila" className={labelClass}>
-                        Upazila
-                    </label>
-                    <select
-                        id="upazila"
-                        required
-                        disabled={!location.district || location.upazilas.length === 0}
-                        value={location.upazila}
-                        onChange={(e) =>
-                            dispatch({ type: "upazilaChanged", upazila: e.target.value })
-                        }
-                        className={`mt-1 ${inputClass} disabled:bg-gray-100 disabled:text-gray-400`}
-                    >
-                        <option value="" disabled>
-                            {location.district ? "Select upazila" : "Select a district first"}
-                        </option>
-                        {location.upazilas.map((u) => (
-                            <option key={u.id} value={u.name}>
-                                {u.name}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-
-                {formError && (
-                    <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-                        {formError}
-                    </p>
-                )}
-
-                <button
-                    type="submit"
-                    disabled={submitting}
-                    className="w-full rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-300 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                    {submitting ? "Creating account…" : "Register"}
-                </button>
-            </form>
+            </section>
         </div>
     );
 }

@@ -37,6 +37,13 @@ export const auth = betterAuth({
                 input: true,
                 required: true,
             },
+            // Donor blood group — lowercase enum values (AP-18); required at
+            // sign-up and stored on the shared `users` collection.
+            bloodGroup: {
+                type: "string",
+                input: true,
+                required: true,
+            },
         }
     },
 
