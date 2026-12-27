@@ -1,4 +1,4 @@
-import { DonorOverview } from "@/components/dashboard/DonorOverview";
+import { DonorOverview } from "@/components/dashboard/donor/DonorOverview";
 
 export const metadata = {
     title: "Overview — dropbuddy",

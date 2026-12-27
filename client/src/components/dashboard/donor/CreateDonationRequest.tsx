@@ -1,0 +1,395 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { toast } from "sonner";
+import { ArrowLeft, Check, Send } from "lucide-react";
+
+// Static clone — district/upazila options mirror the Stitch reference.
+// They get replaced by `GET /api/v1/locations/*` when the form is wired to the API.
+const UPAZILA_MAP: Record<string, string[]> = {
+    Dhaka: ["Dhanmondi", "Gulshan", "Mirpur", "Uttara", "Mohammadpur", "Shahbagh"],
+    Chattogram: ["Panchlaish", "Kotwali", "Pahartali", "Halishahar", "Agrabad"],
+    Sylhet: ["Zindabazar", "Beanibazar", "Golapganj", "Companiganj"],
+    Rajshahi: ["Boalia", "Motihar", "Shah Makhdum", "Paba"],
+    Khulna: ["Sonadanga", "Khalishpur", "Daulatpur", "Dumuria"],
+    Barishal: ["Kotwali", "Babuganj", "Bakerganj", "Uzirpur"],
+    Rangpur: ["Rangpur Sadar", "Gangachara", "Kaunia", "Mithapukur"],
+    Mymensingh: ["Mymensingh Sadar", "Trishal", "Bhaluka", "Muktagachha"],
+};
+
+const DISTRICTS = Object.keys(UPAZILA_MAP);
+
+const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+
+const REQUIRED_FIELDS = [
+    "recipient-name",
+    "blood-group",
+    "recipient-district",
+    "recipient-upazila",
+    "hospital-name",
+    "full-address",
+    "donation-date",
+    "donation-time",
+    "request-message",
+];
+
+const EMPTY_VALUES: Record<string, string> = {
+    "recipient-name": "",
+    "blood-group": "",
+    "recipient-district": "",
+    "recipient-upazila": "",
+    "hospital-name": "",
+    "full-address": "",
+    "donation-date": "",
+    "donation-time": "",
+    "request-message": "",
+};
+
+const INPUT_CLASS = "w-full min-h-[44px] px-3.5 py-2.5 rounded border bg-surface-container-lowest text-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary";
+const PLACEHOLDER_CLASS = "placeholder:text-outline";
+
+function FieldLabel({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }) {
+    return (
+        <label htmlFor={htmlFor} className="font-label text-label-lg text-on-surface">
+            {children} <span className="text-error" aria-hidden="true">*</span>
+        </label>
+    );
+}
+
+export function CreateDonationRequest() {
+    const [values, setValues] = useState<Record<string, string>>(EMPTY_VALUES);
+    const [errors, setErrors] = useState<string[]>([]);
+    const [created, setCreated] = useState<{ recipient: string; bloodGroup: string } | null>(null);
+    const bannerRef = useRef<HTMLDivElement>(null);
+
+    const upazilaOptions = values["recipient-district"] ? UPAZILA_MAP[values["recipient-district"]] ?? [] : [];
+    const messageLength = values["request-message"].length;
+
+    // Reference scrolls the success banner into view after submitting.
+    useEffect(() => {
+        if (created) bannerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, [created]);
+
+    function update(id: string, value: string) {
+        setValues((prev) => ({ ...prev, [id]: value }));
+        setErrors((prev) => prev.filter((field) => field !== id));
+    }
+
+    function onDistrictChange(value: string) {
+        setValues((prev) => ({ ...prev, "recipient-district": value, "recipient-upazila": "" }));
+        setErrors((prev) => prev.filter((field) => field !== "recipient-district" && field !== "recipient-upazila"));
+    }
+
+    function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        const invalid = REQUIRED_FIELDS.filter((id) => values[id].trim() === "");
+        setErrors(invalid);
+
+        if (invalid.length > 0) {
+            setCreated(null);
+            document.getElementById(invalid[0])?.focus();
+            return;
+        }
+
+        const recipient = values["recipient-name"].trim();
+        const bloodGroup = values["blood-group"];
+        setCreated({ recipient, bloodGroup });
+        toast.success(`Request for ${recipient} (${bloodGroup}) has been saved with Pending status.`);
+    }
+
+    function borderClass(id: string) {
+        return errors.includes(id) ? "border-error" : "border-outline";
+    }
+
+    function errorText(id: string, message: string) {
+        if (!errors.includes(id)) return null;
+        return (
+            <p className="font-body text-label-sm text-error" role="alert">
+                {message}
+            </p>
+        );
+    }
+
+    return (
+        <div className="max-w-4xl w-full mx-auto flex flex-col gap-6">
+            {/* Page Heading + Back to Dashboard */}
+            <section aria-label="Page heading" className="flex flex-col gap-3">
+                <div>
+                    <Link
+                        href="/dashboard"
+                        className="inline-flex items-center gap-1.5 font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change ease-state-change"
+                    >
+                        <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Back to Dashboard</span>
+                    </Link>
+                </div>
+                <div className="flex flex-col gap-1 min-w-0">
+                    <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface text-balance">Create Donation Request</h1>
+                    <p className="font-body text-body-md text-on-surface-variant text-pretty">Provide recipient, hospital, and schedule details so nearby verified donors can respond quickly.</p>
+                </div>
+            </section>
+
+            {/* Submission Success Banner */}
+            {created && (
+                <div ref={bannerRef} role="status" aria-live="polite" className="bg-success-container border border-success rounded-lg p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div className="flex items-start gap-3">
+                        <div className="w-9 h-9 rounded-full bg-success text-on-success flex items-center justify-center shrink-0">
+                            <Check className="w-4 h-4" aria-hidden="true" />
+                        </div>
+                        <div className="flex flex-col gap-0.5">
+                            <p className="font-title text-title-md text-on-success-container">Donation request created</p>
+                            <p className="font-body text-body-md text-on-success-container">
+                                Request for {created.recipient} ({created.bloodGroup}) has been saved with Pending status.
+                            </p>
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                        <Link
+                            href="/dashboard/my-donation-requests"
+                            className="min-h-[40px] px-4 py-2 rounded bg-success text-on-success font-label text-label-lg inline-flex items-center justify-center"
+                        >
+                            View My Requests
+                        </Link>
+                    </div>
+                </div>
+            )}
+
+            {/* Create Request Form */}
+            <form noValidate onSubmit={handleSubmit} className="bg-surface-container-lowest border border-outline-variant rounded-lg p-5 sm:p-8 flex flex-col gap-8">
+                {/* Group 1: Requester Information (read-only) */}
+                <section className="flex flex-col gap-4">
+                    <div className="pb-2 border-b border-outline-variant flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                        <h2 className="font-title text-title-md text-on-surface">Requester Information</h2>
+                        <span className="font-body text-label-sm text-on-surface-variant">Auto-filled from your account</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="flex flex-col gap-1.5">
+                            <label htmlFor="requester-name" className="font-label text-label-lg text-on-surface">Requester Name</label>
+                            <input
+                                id="requester-name"
+                                name="requesterName"
+                                type="text"
+                                value="Nadia Rahman"
+                                readOnly
+                                className={`${INPUT_CLASS} bg-surface-container-low text-on-surface-variant cursor-not-allowed`}
+                            />
+                        </div>
+
+                        <div className="flex flex-col gap-1.5">
+                            <label htmlFor="requester-email" className="font-label text-label-lg text-on-surface">Requester Email</label>
+                            <input
+                                id="requester-email"
+                                name="requesterEmail"
+                                type="email"
+                                value="nadia@dropbuddy.org"
+                                readOnly
+                                className={`${INPUT_CLASS} bg-surface-container-low text-on-surface-variant cursor-not-allowed`}
+                            />
+                        </div>
+                    </div>
+                </section>
+
+                {/* Group 2: Recipient & Location */}
+                <section className="flex flex-col gap-4">
+                    <div className="pb-2 border-b border-outline-variant">
+                        <h2 className="font-title text-title-md text-on-surface">Recipient &amp; Location</h2>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="flex flex-col gap-1.5">
+                            <FieldLabel htmlFor="recipient-name">Recipient Name</FieldLabel>
+                            <input
+                                id="recipient-name"
+                                name="recipientName"
+                                type="text"
+                                placeholder="e.g., Tariqul Hasan"
+                                required
+                                aria-invalid={errors.includes("recipient-name") || undefined}
+                                value={values["recipient-name"]}
+                                onChange={(event) => update("recipient-name", event.target.value)}
+                                className={`${INPUT_CLASS} ${PLACEHOLDER_CLASS} ${borderClass("recipient-name")}`}
+                            />
+                            {errorText("recipient-name", "Please enter the recipient's full name.")}
+                        </div>
+
+                        <div className="flex flex-col gap-1.5">
+                            <FieldLabel htmlFor="blood-group">Blood Group</FieldLabel>
+                            <select
+                                id="blood-group"
+                                name="bloodGroup"
+                                required
+                                aria-invalid={errors.includes("blood-group") || undefined}
+                                value={values["blood-group"]}
+                                onChange={(event) => update("blood-group", event.target.value)}
+                                className={`${INPUT_CLASS} ${borderClass("blood-group")}`}
+                            >
+                                <option value="">Select blood group</option>
+                                {BLOOD_GROUPS.map((group) => (
+                                    <option key={group} value={group}>{group}</option>
+                                ))}
+                            </select>
+                            {errorText("blood-group", "Please select a required blood group.")}
+                        </div>
+
+                        <div className="flex flex-col gap-1.5">
+                            <FieldLabel htmlFor="recipient-district">Recipient District</FieldLabel>
+                            <select
+                                id="recipient-district"
+                                name="recipientDistrict"
+                                required
+                                aria-invalid={errors.includes("recipient-district") || undefined}
+                                value={values["recipient-district"]}
+                                onChange={(event) => onDistrictChange(event.target.value)}
+                                className={`${INPUT_CLASS} ${borderClass("recipient-district")}`}
+                            >
+                                <option value="">Select district</option>
+                                {DISTRICTS.map((district) => (
+                                    <option key={district} value={district}>{district}</option>
+                                ))}
+                            </select>
+                            {errorText("recipient-district", "Please choose the recipient's district.")}
+                        </div>
+
+                        <div className="flex flex-col gap-1.5">
+                            <FieldLabel htmlFor="recipient-upazila">Recipient Upazila</FieldLabel>
+                            <select
+                                id="recipient-upazila"
+                                name="recipientUpazila"
+                                required
+                                disabled={upazilaOptions.length === 0}
+                                aria-invalid={errors.includes("recipient-upazila") || undefined}
+                                value={values["recipient-upazila"]}
+                                onChange={(event) => update("recipient-upazila", event.target.value)}
+                                className={`${INPUT_CLASS} ${borderClass("recipient-upazila")} disabled:bg-surface-container-low disabled:text-on-surface-variant`}
+                            >
+                                <option value="">{upazilaOptions.length === 0 ? "Select district first" : "Select upazila"}</option>
+                                {upazilaOptions.map((upazila) => (
+                                    <option key={upazila} value={upazila}>{upazila}</option>
+                                ))}
+                            </select>
+                            {errorText("recipient-upazila", "Please select an upazila.")}
+                        </div>
+                    </div>
+                </section>
+
+                {/* Group 3: Hospital & Schedule */}
+                <section className="flex flex-col gap-4">
+                    <div className="pb-2 border-b border-outline-variant">
+                        <h2 className="font-title text-title-md text-on-surface">Hospital &amp; Schedule</h2>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="flex flex-col gap-1.5 sm:col-span-2">
+                            <FieldLabel htmlFor="hospital-name">Hospital Name</FieldLabel>
+                            <input
+                                id="hospital-name"
+                                name="hospitalName"
+                                type="text"
+                                placeholder="e.g., Dhaka Medical College Hospital"
+                                required
+                                aria-invalid={errors.includes("hospital-name") || undefined}
+                                value={values["hospital-name"]}
+                                onChange={(event) => update("hospital-name", event.target.value)}
+                                className={`${INPUT_CLASS} ${PLACEHOLDER_CLASS} ${borderClass("hospital-name")}`}
+                            />
+                            {errorText("hospital-name", "Please enter the hospital or clinic name.")}
+                        </div>
+
+                        <div className="flex flex-col gap-1.5 sm:col-span-2">
+                            <FieldLabel htmlFor="full-address">Full Address</FieldLabel>
+                            <input
+                                id="full-address"
+                                name="fullAddress"
+                                type="text"
+                                placeholder="e.g., Zahir Raihan Road, Ward 14, Bed 6"
+                                required
+                                aria-invalid={errors.includes("full-address") || undefined}
+                                value={values["full-address"]}
+                                onChange={(event) => update("full-address", event.target.value)}
+                                className={`${INPUT_CLASS} ${PLACEHOLDER_CLASS} ${borderClass("full-address")}`}
+                            />
+                            {errorText("full-address", "Please provide the full street, ward, or unit address.")}
+                        </div>
+
+                        <div className="flex flex-col gap-1.5">
+                            <FieldLabel htmlFor="donation-date">Donation Date</FieldLabel>
+                            <input
+                                id="donation-date"
+                                name="donationDate"
+                                type="date"
+                                required
+                                aria-invalid={errors.includes("donation-date") || undefined}
+                                value={values["donation-date"]}
+                                onChange={(event) => update("donation-date", event.target.value)}
+                                className={`${INPUT_CLASS} tabular-nums ${borderClass("donation-date")}`}
+                            />
+                            {errorText("donation-date", "Please select a valid donation date.")}
+                        </div>
+
+                        <div className="flex flex-col gap-1.5">
+                            <FieldLabel htmlFor="donation-time">Donation Time</FieldLabel>
+                            <input
+                                id="donation-time"
+                                name="donationTime"
+                                type="time"
+                                required
+                                aria-invalid={errors.includes("donation-time") || undefined}
+                                value={values["donation-time"]}
+                                onChange={(event) => update("donation-time", event.target.value)}
+                                className={`${INPUT_CLASS} tabular-nums ${borderClass("donation-time")}`}
+                            />
+                            {errorText("donation-time", "Please select the preferred donation time.")}
+                        </div>
+                    </div>
+                </section>
+
+                {/* Group 4: Request Message */}
+                <section className="flex flex-col gap-4">
+                    <div className="pb-2 border-b border-outline-variant">
+                        <h2 className="font-title text-title-md text-on-surface">Request Message</h2>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                            <FieldLabel htmlFor="request-message">Why blood is needed</FieldLabel>
+                            <span className="font-mono text-label-sm text-on-surface-variant tabular-nums">{messageLength} / 400</span>
+                        </div>
+                        <textarea
+                            id="request-message"
+                            name="requestMessage"
+                            rows={4}
+                            maxLength={400}
+                            required
+                            placeholder="Share helpful context for donors (e.g., surgery schedule, units needed, or contact instructions at reception)."
+                            aria-invalid={errors.includes("request-message") || undefined}
+                            value={values["request-message"]}
+                            onChange={(event) => update("request-message", event.target.value)}
+                            className={`w-full px-3.5 py-2.5 rounded border bg-surface-container-lowest text-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary ${PLACEHOLDER_CLASS} ${borderClass("request-message")}`}
+                        />
+                        {errorText("request-message", "Please write a brief message explaining the request.")}
+                    </div>
+                </section>
+
+                {/* Form Actions */}
+                <div className="pt-4 border-t border-outline-variant flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <Link
+                        href="/dashboard"
+                        className="min-h-[44px] px-5 py-2.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg inline-flex items-center justify-center gap-2 transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                        <span>Cancel &amp; Return</span>
+                    </Link>
+
+                    <button
+                        type="submit"
+                        className="min-h-[44px] px-6 py-2.5 rounded bg-primary hover:bg-primary-container text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-2 transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                        <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Submit Donation Request</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    );
+}

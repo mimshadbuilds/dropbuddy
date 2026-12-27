@@ -27,9 +27,14 @@ const SUGGESTED_QUESTIONS = [
 
 type Message = { text: string; isUser: boolean };
 
-export function Chatbot({ open: openProp, onOpenChange }: { open?: boolean; onOpenChange?: (open: boolean) => void } = {}) {
+export function Chatbot({
+    open: openProp,
+    onOpenChange,
+    launcher = "pill",
+}: { open?: boolean; onOpenChange?: (open: boolean) => void; launcher?: "pill" | "circle" } = {}) {
     // Optional controlled mode (dashboard sidebar "Ask our assistant");
     // every other usage passes no props and stays self-managed.
+    // launcher="circle" swaps the wide pill for a compact circular button (dashboard pages).
     const [internalOpen, setInternalOpen] = useState(false);
     const open = openProp ?? internalOpen;
 
@@ -221,12 +226,16 @@ export function Chatbot({ open: openProp, onOpenChange }: { open?: boolean; onOp
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: 0.5, ease: "easeOut" }}
                 onClick={() => setOpen((o) => !o)}
-                className="min-h-12 px-4 py-2.5 rounded-full bg-primary hover:bg-primary-container text-on-primary border border-primary-container font-label text-label-lg inline-flex items-center gap-2 transition-colors duration-state-change ease-state-change focus:outline-none focus:ring-2 focus:ring-primary">
+                className={
+                    launcher === "circle"
+                        ? "w-12 h-12 rounded-full bg-primary hover:bg-primary-container text-on-primary border border-primary-container flex items-center justify-center transition-colors duration-state-change ease-state-change focus:outline-none focus:ring-2 focus:ring-primary"
+                        : "min-h-12 px-4 py-2.5 rounded-full bg-primary hover:bg-primary-container text-on-primary border border-primary-container font-label text-label-lg inline-flex items-center gap-2 transition-colors duration-state-change ease-state-change focus:outline-none focus:ring-2 focus:ring-primary"
+                }>
                 <MessageCircle
                     className="w-5 h-5 shrink-0"
                     aria-hidden="true"
                 />
-                <span>Ask dropbuddy AI</span>
+                {launcher === "pill" && <span>Ask dropbuddy AI</span>}
             </motion.button>
         </div>
     );

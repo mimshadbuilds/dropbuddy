@@ -62,7 +62,11 @@ client/src/
 │   ├── landing/                    # Navbar, Footer — shared across public pages
 │   ├── home/                       # Hero, FeaturedContent — homepage-only sections
 │   ├── auth/                       # LoginForm, RegisterForm
-│   ├── dashboard/                  # DashboardShell, PageHeader, DataTable, Pagination, StatCard, EmptyState, ListFilters, RoleBadge
+│   ├── dashboard/                  # DashboardShell (shared, hosted by app/dashboard/layout.tsx) + role folders
+│   │   ├── donor/                  # DonorOverview, MyDonationRequests, CreateDonationRequest, StatusBadge
+│   │   ├── volunteer/              # planned — created with the first volunteer component
+│   │   ├── admin/                  # planned — created with the first admin component
+│   │   └── (shared pieces planned: PageHeader, DataTable, Pagination, StatCard, EmptyState, ListFilters, RoleBadge)
 │   ├── requests/                   # RequestCard, RequestForm, StatusBadge, ConfirmButton
 │   ├── funding/                    # ContributeForm, PaymentResult, PaymentStatusBadge
 │   └── chat/                       # ChatbotWidget
@@ -145,7 +149,8 @@ Current state (reference-clone stage, owner decision: *"keep static for now"*) �
 - The donation-requests **details** page (`[id]/page.tsx` → `RequestDetails`) **ignores `params.id`** and always renders the reference's request #1 — every `/donation-requests/:id` URL shows the same content (owner is aware; accepted until wiring).
 - The **search donors** page filters a static 12-donor array client-side; it never calls the `donorSearch` module.
 - The **funding** page (`/dashboard/funding`, `DashboardShell` + `Funding`) is a static clone: 8 hardcoded records, simulated local contribution (stats/records update in state only), no auth gate (assignment §8 says private), and **Stripe wording kept verbatim from the Stitch reference** — no Stripe package is installed and no payment functionality exists; provider integration (SSLCommerz primary, `AP-15`) happens in the API phase.
-- The **dashboard shell** is hosted by `app/dashboard/layout.tsx` — one `SidebarProvider` for every `/dashboard/*` route (shadcn `sidebar` + DropBuddy colours, `AP-22`); nav active state and the breadcrumb derive from `usePathname()` instead of a per-page prop. Role gating (`requireRole`) and the planned role-aware `dashboard/{donor|volunteer|admin}/layout.tsx` (§2) arrive with the auth wiring.
+- The **my requests** page (`/dashboard/my-donation-requests` → `dashboard/donor/MyDonationRequests`) is a static clone: 7 hardcoded requests, status filter + pagination (5/page) + Done/Cancel/delete operate on local state only (with Sonner toasts, `AP-22`); it never calls `GET /api/v1/requests`. **Create Request** (`/dashboard/create-donation-request` → `dashboard/donor/CreateDonationRequest`) validates and shows the success banner + toast entirely client-side — no `POST` yet; its district/upazila options are the reference's hardcoded map (the API path `GET /api/v1/locations/*` already exists and is used by `register-form.tsx`).
+- The **dashboard shell** is hosted by `app/dashboard/layout.tsx` — one `SidebarProvider` for every `/dashboard/*` route (shadcn `sidebar` + DropBuddy colours, `AP-22`); nav active state and the header tabs (Dashboard/Funding/Profile) derive from `usePathname()` instead of a per-page prop. Role gating (`requireRole`) and the planned role-aware `dashboard/{donor|volunteer|admin}/layout.tsx` (§2) arrive with the auth wiring.
 
 When wiring is approved, the details fix is part of it:
 
