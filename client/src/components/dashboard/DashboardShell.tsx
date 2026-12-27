@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -22,7 +22,7 @@ const WORKSPACE_LINKS = [
     { label: "Overview", href: "/dashboard", icon: LayoutGrid },
     { label: "My Requests", href: "/dashboard/my-donation-requests", icon: Droplets },
     { label: "Create Requests", href: "/dashboard/create-donation-request", icon: PlusCircle },
-    { label: "Funding", href: "/funding", icon: Wallet },
+    { label: "Funding", href: "/dashboard/funding", icon: Wallet },
 ];
 
 const QUICK_LINKS = [
@@ -38,7 +38,18 @@ type DashboardShellProps = {
 export function DashboardShell({ current, children }: DashboardShellProps) {
     const [drawerOpen, setDrawerOpen] = useState(false);
 
+    // The shared shell reference closes the drawer with Escape.
+    useEffect(() => {
+        if (!drawerOpen) return;
+        function onKeyDown(event: KeyboardEvent) {
+            if (event.key === "Escape") setDrawerOpen(false);
+        }
+        document.addEventListener("keydown", onKeyDown);
+        return () => document.removeEventListener("keydown", onKeyDown);
+    }, [drawerOpen]);
+
     function navGroups(mobile: boolean) {
+        const closeDrawer = () => setDrawerOpen(false);
         const itemBase = `w-full ${mobile ? "min-h-[44px]" : "min-h-[40px]"} px-3 py-2 rounded-sm flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change ease-state-change`;
         return (
             <div className="flex flex-col gap-6">
@@ -51,6 +62,7 @@ export function DashboardShell({ current, children }: DashboardShellProps) {
                                 <li key={label}>
                                     <Link
                                         href={href}
+                                        onClick={mobile ? closeDrawer : undefined}
                                         aria-current={active ? "page" : undefined}
                                         className={`${itemBase} ${
                                             active
@@ -74,6 +86,7 @@ export function DashboardShell({ current, children }: DashboardShellProps) {
                             <li key={label}>
                                 <Link
                                     href={href}
+                                    onClick={mobile ? closeDrawer : undefined}
                                     className={`${itemBase} font-body text-body-md text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface`}
                                 >
                                     <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />

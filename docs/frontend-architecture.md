@@ -34,7 +34,7 @@ client/src/
 ├── app/
 │   ├── layout.tsx · globals.css    # [existing] root layout + Tailwind v4 theme
 │   ├── page.tsx                    # [existing → replace] landing page
-│   ├── funding/page.tsx            # funding page — PRIVATE (assignment §8) inside the DashboardShell (assignment §4: sidebar, not navbar); static clone, payment integration deferred
+│   ├── dashboard/funding/page.tsx  # funding page — PRIVATE (assignment §8) inside the DashboardShell (assignment §4: sidebar, not navbar); static clone, payment integration deferred
 │   ├── requests/page.tsx           # public list of available (pending) requests
 │   ├── track/…                     # only if request lookup is required — not in requirements; omit by default
 │   ├── login/page.tsx
@@ -144,7 +144,7 @@ Current state (reference-clone stage, owner decision: *"keep static for now"*) �
 - The donation-requests **list** renders a hardcoded `PENDING_REQUESTS` array; it never calls `GET /api/v1/requests`. Confirmed (`inprogress`) requests therefore do **not** disappear from the page, even though the API already filters to `status: "pending"` (BR-08).
 - The donation-requests **details** page (`[id]/page.tsx` → `RequestDetails`) **ignores `params.id`** and always renders the reference's request #1 — every `/donation-requests/:id` URL shows the same content (owner is aware; accepted until wiring).
 - The **search donors** page filters a static 12-donor array client-side; it never calls the `donorSearch` module.
-- The **funding** page (`/funding`, `DashboardShell` + `Funding`) is a static clone: 8 hardcoded records, simulated local contribution (stats/records update in state only), no auth gate (assignment §8 says private), and **Stripe wording kept verbatim from the Stitch reference** — no Stripe package is installed and no payment functionality exists; provider integration (SSLCommerz primary, `AP-15`) happens in the API phase.
+- The **funding** page (`/dashboard/funding`, `DashboardShell` + `Funding`) is a static clone: 8 hardcoded records, simulated local contribution (stats/records update in state only), no auth gate (assignment §8 says private), and **Stripe wording kept verbatim from the Stitch reference** — no Stripe package is installed and no payment functionality exists; provider integration (SSLCommerz primary, `AP-15`) happens in the API phase.
 
 When wiring is approved, the details fix is part of it:
 

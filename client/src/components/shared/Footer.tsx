@@ -17,7 +17,7 @@ const PLATFORM_LINKS = [
 
 const SUPPORT_LINKS = [
     { href: "#contact", label: "Contact us" },
-    { href: "/funding", label: "Funding" },
+    { href: "/dashboard/funding", label: "Funding" },
     { href: "/dashboard", label: "Donor dashboard" },
 ];
 

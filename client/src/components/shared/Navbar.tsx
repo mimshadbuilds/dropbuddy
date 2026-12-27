@@ -11,7 +11,7 @@ import { AuthUser } from "./AuthUser";
 const NAV_LINKS = [
     { href: "/donation-requests", label: "Donation requests" },
     { href: "/search", label: "Search donors" },
-    { href: "/funding", label: "Funding" },
+    { href: "/dashboard/funding", label: "Funding" },
 ];
 
 export function Navbar() {
