@@ -34,6 +34,8 @@
   --color-success-container: #95F8A7;
   --color-on-success-container: #00210A;
   --color-tertiary: #00508B;
+  --color-tertiary-container: #0069B3;
+  --color-on-tertiary-container: #D7E6FF;
   --color-error: #BF0715;
   --color-error-container: #FFDAD6;
   --color-on-error-container: #93000B;
@@ -41,6 +43,7 @@
   --color-on-warning: #FFFFFF;
   --color-warning-container: #FFDBCA;
   --color-on-warning-container: #331200;
+  --color-scrim: #000000;
 
   --font-display: var(--font-alata);
   --font-headline: var(--font-alata);

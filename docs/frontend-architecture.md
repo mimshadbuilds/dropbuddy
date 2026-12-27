@@ -34,7 +34,7 @@ client/src/
 ├── app/
 │   ├── layout.tsx · globals.css    # [existing] root layout + Tailwind v4 theme
 │   ├── page.tsx                    # [existing → replace] landing page
-│   ├── funding/page.tsx            # public funding page (view only for guests); contribute requires auth (BR-11, AP-24)
+│   ├── funding/page.tsx            # funding page — PRIVATE (assignment §8) inside the DashboardShell (assignment §4: sidebar, not navbar); static clone, payment integration deferred
 │   ├── requests/page.tsx           # public list of available (pending) requests
 │   ├── track/…                     # only if request lookup is required — not in requirements; omit by default
 │   ├── login/page.tsx
@@ -136,6 +136,21 @@ sequenceDiagram
     A-->>P: typed data + pagination block
     P-->>L: render (DataTable / cards)
 ```
+
+### 5.1 Known gaps — donation/search pages are static clones (PENDING API wiring)
+
+Current state (reference-clone stage, owner decision: *"keep static for now"*) — **not** implemented functionality:
+
+- The donation-requests **list** renders a hardcoded `PENDING_REQUESTS` array; it never calls `GET /api/v1/requests`. Confirmed (`inprogress`) requests therefore do **not** disappear from the page, even though the API already filters to `status: "pending"` (BR-08).
+- The donation-requests **details** page (`[id]/page.tsx` → `RequestDetails`) **ignores `params.id`** and always renders the reference's request #1 — every `/donation-requests/:id` URL shows the same content (owner is aware; accepted until wiring).
+- The **search donors** page filters a static 12-donor array client-side; it never calls the `donorSearch` module.
+- The **funding** page (`/funding`, `DashboardShell` + `Funding`) is a static clone: 8 hardcoded records, simulated local contribution (stats/records update in state only), no auth gate (assignment §8 says private), and **Stripe wording kept verbatim from the Stitch reference** — no Stripe package is installed and no payment functionality exists; provider integration (SSLCommerz primary, `AP-15`) happens in the API phase.
+
+When wiring is approved, the details fix is part of it:
+
+1. **List** → `GET /api/v1/requests` (server's pending-only filter gives the disappearing behavior); keep existing loading/empty states.
+2. **Details** → `GET /api/v1/requests/:id` on load (**`params.id` must drive the render**; public `404` → "no longer available"), and `POST /api/v1/requests/:id/confirm` with `Authorization: Bearer <jwt>` (`lib/api.ts`, §4.3); handle `409 REQUEST_ALREADY_TAKEN`.
+3. **Search** → backend `donorSearch` module exists at **`GET /api/v1/donors/search`** (route + Zod validation inspected: all three criteria `bloodGroup`/`district`/`upazila` required, exact match, guest-accessible). Not yet in `docs/api-design.md` — when wiring, document the contract **from this backend implementation**, never derived from the frontend clone (which currently allows partial filters — a mismatch to resolve then).
 
 ---
 
