@@ -1,4 +1,3 @@
-import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { DonorOverview } from "@/components/dashboard/DonorOverview";
 
 export const metadata = {
@@ -6,9 +5,5 @@ export const metadata = {
 };
 
 export default function DashboardPage() {
-    return (
-        <DashboardShell current="Overview">
-            <DonorOverview />
-        </DashboardShell>
-    );
+    return <DonorOverview />;
 }

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Chart from "chart.js/auto";
 import { toast } from "sonner";
 import {
     ArrowRight,
@@ -75,67 +76,124 @@ function StatusBadge({ status }: { status: RequestStatus }) {
     );
 }
 
-// Hand-rolled equivalents of the reference's Chart.js doughnut and bar charts
-// (no chart library approved); same values, colors and layout.
+// Chart.js versions of the reference's donor dashboard charts (AP-22) —
+// same data, colours and options as the Stitch reference.
 function StatusDonut() {
-    const total = STATUS_SEGMENTS.reduce((sum, segment) => sum + segment.value, 0);
-    const radius = 42;
-    const circumference = 2 * Math.PI * radius;
-    const lengths = STATUS_SEGMENTS.map((segment) => (segment.value / total) * circumference);
+    const canvasRef = useRef<HTMLCanvasElement>(null);
 
-    const arcs = STATUS_SEGMENTS.map((segment, index) => {
-        const length = lengths[index];
-        const startOffset = lengths.slice(0, index).reduce((sum, value) => sum + value, 0);
-        return {
-            color: segment.color,
-            dash: `${Math.max(length - 3, 0)} ${circumference - Math.max(length - 3, 0)}`,
-            offset: -startOffset,
-        };
-    });
+    useEffect(() => {
+        if (!canvasRef.current) return;
+        const chart = new Chart(canvasRef.current, {
+            type: "doughnut",
+            data: {
+                labels: STATUS_SEGMENTS.map((segment) => segment.label),
+                datasets: [
+                    {
+                        data: STATUS_SEGMENTS.map((segment) => segment.value),
+                        backgroundColor: STATUS_SEGMENTS.map((segment) => segment.color),
+                        borderColor: "#FFFFFF",
+                        borderWidth: 2,
+                        hoverOffset: 4,
+                    },
+                ],
+            },
+            options: {
+                animation: false,
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: "66%",
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: "#213145",
+                        titleColor: "#EAF1FF",
+                        bodyColor: "#EAF1FF",
+                        padding: 10,
+                        cornerRadius: 8,
+                    },
+                },
+            },
+        });
+        return () => chart.destroy();
+    }, []);
 
     return (
-        <svg viewBox="0 0 104 104" className="w-full h-full" role="img" aria-label="Requests by status doughnut chart">
-            {arcs.map((arc, index) => (
-                <circle
-                    key={index}
-                    cx="52"
-                    cy="52"
-                    r={radius}
-                    fill="none"
-                    stroke={arc.color}
-                    strokeWidth="17"
-                    strokeDasharray={arc.dash}
-                    strokeDashoffset={arc.offset}
-                    transform="rotate(-90 52 52)"
-                />
-            ))}
-        </svg>
+        <canvas
+            ref={canvasRef}
+            role="img"
+            aria-label="Requests by status doughnut chart"
+            className="h-full w-full"
+        />
     );
 }
 
 function MonthlyBars() {
-    const max = Math.max(...MONTHLY_ACTIVITY.map((entry) => entry.value));
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+
+    useEffect(() => {
+        if (!canvasRef.current) return;
+        const chart = new Chart(canvasRef.current, {
+            type: "bar",
+            data: {
+                labels: MONTHLY_ACTIVITY.map((entry) => entry.month),
+                datasets: [
+                    {
+                        label: "Requests",
+                        data: MONTHLY_ACTIVITY.map((entry) => entry.value),
+                        backgroundColor: "#C81E1E",
+                        hoverBackgroundColor: "#A1000C",
+                        borderRadius: 6,
+                        barThickness: 24,
+                    },
+                ],
+            },
+            options: {
+                animation: false,
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: "#213145",
+                        titleColor: "#EAF1FF",
+                        bodyColor: "#EAF1FF",
+                        padding: 10,
+                        cornerRadius: 8,
+                    },
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        border: { display: false },
+                        ticks: {
+                            color: "#38485D",
+                            font: { family: "Instrument Sans", size: 12 },
+                        },
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            stepSize: 1,
+                            color: "#38485D",
+                            font: { family: "Instrument Sans", size: 12 },
+                        },
+                        grid: { color: "#EFF4FF" },
+                        border: { display: false },
+                    },
+                },
+            },
+        });
+        return () => chart.destroy();
+    }, []);
 
     return (
-        <div className="relative h-40 w-full min-w-0 overflow-hidden" role="img" aria-label="Monthly request activity bar chart">
-            <div className="absolute inset-0 flex flex-col justify-between">
-                {[3, 2, 1, 0].map((tick) => (
-                    <div key={tick} className="flex items-center gap-2 h-0">
-                        <span className="w-4 text-right font-body text-label-sm text-on-surface-variant tabular-nums">{tick}</span>
-                        <span className="flex-1 border-t border-surface-container-low" />
-                    </div>
-                ))}
-            </div>
-            <div className="absolute inset-0 pl-7 flex items-end justify-around">
-                {MONTHLY_ACTIVITY.map((entry) => (
-                    <div
-                        key={entry.month}
-                        style={{ height: `${(entry.value / max) * 100}%` }}
-                        className="w-6 rounded-sm bg-primary-container"
-                        title={`${entry.month}: ${entry.value}`}
-                    />
-                ))}
-            </div>
+        <div className="relative h-40 w-full min-w-0">
+            <canvas
+                ref={canvasRef}
+                role="img"
+                aria-label="Monthly request activity bar chart"
+                className="h-full w-full"
+            />
         </div>
     );
 }
@@ -201,7 +259,7 @@ export function DonorOverview() {
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 items-center gap-4 min-w-0">
-                        <div className="relative h-40 w-full max-w-[180px] mx-auto min-w-0 overflow-hidden">
+                        <div className="relative h-40 w-full max-w-[180px] mx-auto min-w-0">
                             <StatusDonut />
                         </div>
 

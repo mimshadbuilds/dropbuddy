@@ -1,13 +1,50 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  /* shadcn semantic tokens — mapped to dropbuddy_design_system.md colours
+     (DropBuddy is a light-only theme; see docs/frontend-architecture.md §6) */
+  --sidebar: #ffffff; /* surface-container-lowest */
+  --sidebar-foreground: #0b1c30; /* on-surface */
+  --sidebar-primary: #a1000c; /* primary */
+  --sidebar-primary-foreground: #ffffff; /* on-primary */
+  --sidebar-accent: #eff4ff; /* surface-container-low (nav hover) */
+  --sidebar-accent-foreground: #0b1c30; /* on-surface */
+  --sidebar-border: #b7c8e1; /* outline-variant */
+  --sidebar-ring: #a1000c; /* primary */
+  --popover: #ffffff;
+  --popover-foreground: #0b1c30;
+  --muted: #eff4ff; /* surface-container-low */
+  --muted-foreground: #38485d; /* on-surface-variant */
+  --border: #b7c8e1; /* outline-variant */
+  --ring: #a1000c; /* primary */
+  --input: #b7c8e1; /* outline-variant */
+  --destructive: #bf0715; /* error */
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-destructive: var(--destructive);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -118,4 +155,12 @@ body {
   background: var(--color-surface);
   color: var(--color-on-surface);
   font-family: var(--font-body);
+}
+
+/* shadcn base reset: borders without an explicit colour fall back to the
+   design-system outline colour instead of currentColor. */
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
 }

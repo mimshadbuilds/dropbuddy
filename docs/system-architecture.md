@@ -22,6 +22,7 @@
 | Icons | **Lucide React** | **APPROVED — `AP-22`** (installed during frontend implementation); client-side |
 | Toasts | **sonner** | **APPROVED — `AP-22`, MANDATORY** — form submissions (success/failure) and any user notification; installed during frontend implementation |
 | Motion | **framer-motion** | **APPROVED — `AP-22`** (added 26 December 2026) — homepage section entrance/scroll animations; client-side, not covered by `AP-14` |
+| Charts | **chart.js** | **APPROVED — `AP-22`** (added 27 December 2026) — dashboard doughnut/bar charts; client-side, not covered by `AP-14` |
 | Backend | **Express 5 + TypeScript** (installed: `5.3.0`) | Approved dependencies per `AP-14` (not yet installed): `mongoose`, `zod`, `helmet`, `jose`; `@google/genai` per `AP-17`; existing `express`/`cors`/`dotenv` and dev tooling retained |
 | Runtime & package manager | **Bun** (declared `bun@1.5.0`) | **All install/run commands use Bun. npm, yarn and pnpm are forbidden.** |
 | Database | **MongoDB** | Mongoose ODM on the Express side (**APPROVED — AP-09**); Better Auth keeps the native driver (AP-01) |

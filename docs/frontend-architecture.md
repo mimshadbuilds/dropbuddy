@@ -145,6 +145,7 @@ Current state (reference-clone stage, owner decision: *"keep static for now"*) �
 - The donation-requests **details** page (`[id]/page.tsx` → `RequestDetails`) **ignores `params.id`** and always renders the reference's request #1 — every `/donation-requests/:id` URL shows the same content (owner is aware; accepted until wiring).
 - The **search donors** page filters a static 12-donor array client-side; it never calls the `donorSearch` module.
 - The **funding** page (`/dashboard/funding`, `DashboardShell` + `Funding`) is a static clone: 8 hardcoded records, simulated local contribution (stats/records update in state only), no auth gate (assignment §8 says private), and **Stripe wording kept verbatim from the Stitch reference** — no Stripe package is installed and no payment functionality exists; provider integration (SSLCommerz primary, `AP-15`) happens in the API phase.
+- The **dashboard shell** is hosted by `app/dashboard/layout.tsx` — one `SidebarProvider` for every `/dashboard/*` route (shadcn `sidebar` + DropBuddy colours, `AP-22`); nav active state and the breadcrumb derive from `usePathname()` instead of a per-page prop. Role gating (`requireRole`) and the planned role-aware `dashboard/{donor|volunteer|admin}/layout.tsx` (§2) arrive with the auth wiring.
 
 When wiring is approved, the details fix is part of it:
 
@@ -157,10 +158,11 @@ When wiring is approved, the details fix is part of it:
 ## 6. UI and styling conventions (PROPOSED)
 
 - **Tailwind CSS v4** with the existing `@theme` tokens in `globals.css`; component classes composed with the `cn()` helper.
-- **shadcn/ui** is the component base (**APPROVED — `AP-22`**, ParcelPro standard): components are added **selectively as features need them — never generated in bulk**.
+- **shadcn/ui** is the component base (**APPROVED — `AP-22`**, ParcelPro standard): components are added **selectively as features need them — never generated in bulk**. Generated for the dashboard shell: `sidebar`, `sheet`, `tooltip`, `separator`, `input`, `skeleton` (plus `button`, `sonner` earlier); shadcn's semantic tokens (`--sidebar-*`, `--muted`, `--border`, …) are mapped to DropBuddy design-system colours in `globals.css` (light-only theme).
 - **Lucide React** for icons (**APPROVED — `AP-22`**).
 - **`sonner` for toasts is MANDATORY (`AP-22`):** **every form submission** shows appropriate **success or failure feedback** through a toast, and **any operation that requires user notification** uses Sonner — no silent submissions.
 - **`framer-motion` for section motion (`APPROVED — AP-22`):** homepage sections use one simple pattern — `initial` (opacity 0, y +24) → `whileInView` (once), or `animate` for the above-the-fold hero, with staggered delays for card grids; `MotionConfig reducedMotion="user"` in the root layout disables transform animations for reduced-motion users.
+- **`chart.js` for dashboard charts (`APPROVED — AP-22`):** the donor overview doughnut and bar charts use `import Chart from "chart.js/auto"` with the Stitch reference's exact config (colours, cutout, grid, ticks, tooltips); each chart component creates its instance in `useEffect` and destroys it on unmount.
 - Status/role badges are centralized components (`StatusBadge`, `RoleBadge`) so enum values live in one place — all lowercase per `AP-18`.
 - Forms show server `details[]` field errors from the validation envelope (`docs/api-design.md` §2.2).
 - No client-side business-rule enforcement beyond required-field feedback — every rule is re-checked by the server.

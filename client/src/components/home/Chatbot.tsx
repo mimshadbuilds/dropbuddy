@@ -27,8 +27,18 @@ const SUGGESTED_QUESTIONS = [
 
 type Message = { text: string; isUser: boolean };
 
-export function Chatbot() {
-    const [open, setOpen] = useState(false);
+export function Chatbot({ open: openProp, onOpenChange }: { open?: boolean; onOpenChange?: (open: boolean) => void } = {}) {
+    // Optional controlled mode (dashboard sidebar "Ask our assistant");
+    // every other usage passes no props and stays self-managed.
+    const [internalOpen, setInternalOpen] = useState(false);
+    const open = openProp ?? internalOpen;
+
+    function setOpen(next: boolean | ((current: boolean) => boolean)) {
+        const value = typeof next === "function" ? next(open) : next;
+        setInternalOpen(value);
+        onOpenChange?.(value);
+    }
+
     const [messages, setMessages] = useState<Message[]>([
         { text: GREETING, isUser: false },
     ]);
