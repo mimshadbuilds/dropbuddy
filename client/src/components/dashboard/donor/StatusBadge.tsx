@@ -14,9 +14,17 @@ const STATUS_LABELS: Record<RequestStatus, string> = {
     canceled: "Canceled",
 };
 
-export function StatusBadge({ status }: { status: RequestStatus }) {
+const STATUS_DOTS: Record<RequestStatus, string> = {
+    inprogress: "bg-tertiary",
+    pending: "bg-warning",
+    done: "bg-success",
+    canceled: "bg-error",
+};
+
+export function StatusBadge({ status, dot = false }: { status: RequestStatus; dot?: boolean }) {
     return (
-        <span className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full font-label text-label-sm ${STATUS_STYLES[status]}`}>
+        <span className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full font-label text-label-sm ${STATUS_STYLES[status]}`}>
+            {dot && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${STATUS_DOTS[status]}`} aria-hidden="true" />}
             {STATUS_LABELS[status]}
         </span>
     );
