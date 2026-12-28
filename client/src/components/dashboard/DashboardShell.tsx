@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import {
     ArrowRight,
     Bell,
+    ChevronRight,
     Droplets,
     Home,
     LayoutGrid,
@@ -67,6 +68,27 @@ const HEADER_TABS = [
     { label: "Funding", href: "/dashboard/funding" },
     { label: "Profile", href: "/dashboard/profile" },
 ];
+
+// Topbar breadcrumb: "Workspace > <page>" on every dashboard route (reference header).
+const CRUMBS: Record<string, string> = {
+    "/dashboard": "Overview",
+    "/dashboard/volunteer": "Overview",
+    "/dashboard/admin": "Overview",
+    "/dashboard/my-donation-requests": "My Requests",
+    "/dashboard/create-donation-request": "Create Requests",
+    "/dashboard/funding": "Funding",
+    "/dashboard/profile": "Profile",
+    "/dashboard/admin/all-users": "All Users",
+    "/dashboard/admin/all-blood-requests": "All Blood Requests",
+    "/dashboard/volunteer/all-blood-requests": "All Blood Requests",
+};
+
+function crumbLabel(pathname: string) {
+    if (CRUMBS[pathname]) return CRUMBS[pathname];
+    const last = pathname.split("/").filter(Boolean).pop() ?? "";
+    const text = last.replace(/-/g, " ");
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 // The reference marks the active nav item with bg-primary-tint / text-primary.
 const ACTIVE_CLASS = "data-active:bg-primary-tint! data-active:text-primary!";
@@ -258,6 +280,11 @@ function DashboardHeader() {
             <div className="flex items-center gap-3 min-w-0">
                 <SidebarTrigger className="-ml-2 min-h-11 min-w-11 sm:min-h-8 sm:min-w-8" />
                 <Separator orientation="vertical" className="data-vertical:h-4 data-vertical:self-auto" />
+                <nav aria-label="Breadcrumb" className="flex items-center gap-2 min-w-0">
+                    <span className="hidden sm:inline font-body text-body-md text-on-surface-variant">Workspace</span>
+                    <ChevronRight className="hidden sm:inline-block w-3.5 h-3.5 text-outline shrink-0" aria-hidden="true" />
+                    <span className="font-title text-body-md text-on-surface truncate">{crumbLabel(pathname)}</span>
+                </nav>
             </div>
 
             <div className="flex items-center gap-3 shrink-0">

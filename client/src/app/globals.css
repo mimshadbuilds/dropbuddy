@@ -24,6 +24,8 @@
   --ring: #a1000c; /* primary */
   --input: #b7c8e1; /* outline-variant */
   --destructive: #bf0715; /* error */
+  --accent: #eff4ff; /* surface-container-low (menu item focus/hover) */
+  --accent-foreground: #0b1c30; /* on-surface */
 }
 
 @theme inline {
@@ -45,6 +47,8 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-destructive: var(--destructive);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

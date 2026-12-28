@@ -44,12 +44,13 @@ client/src/
 │   │   ├── success/page.tsx · fail/page.tsx · cancel/page.tsx   # gateway result pages (docs/external-services.md §3)
 │   ├── api/auth/[...all]/route.ts  # toNextJsHandler(auth) — Better Auth handler (APPROVED Option A)
 │   └── dashboard/
-│       ├── layout.tsx            # hosts DashboardShell + header tabs (one shell for all /dashboard/* routes)
-│       ├── page.tsx              # role-aware redirect → /dashboard/{donor|volunteer|admin}
+│       ├── layout.tsx            # hosts DashboardShell + topbar tabs & breadcrumb (one shell for all /dashboard/* routes)
+│       ├── page.tsx              # donor overview — canonical donor suite route
+│       ├── donor/page.tsx        # 307 redirect → /dashboard (role-symmetric URL, no duplicate page)
 │       ├── funding/page.tsx      # funding page (static clone, BR-11)
 │       ├── my-donation-requests/page.tsx · create-donation-request/page.tsx · profile/page.tsx   # static clones (donor pages; route files are thin wrappers)
 │       ├── volunteer/page.tsx · volunteer/all-blood-requests/page.tsx   # volunteer suite (static clones; flat routes — no role layout yet)
-│       ├── admin/page.tsx          # admin overview (static clone; flat route — no role layout yet)
+│       ├── admin/page.tsx · admin/all-users/page.tsx   # admin suite (static clones; flat routes — no role layout yet)
 ├── components/
 │   ├── ui/                         # shadcn/ui primitives (AP-22 — added selectively, never in bulk)
 │   ├── landing/                    # Navbar, Footer — shared across public pages
@@ -59,7 +60,7 @@ client/src/
 │   │   ├── Profile.tsx             # shared profile design (My Profile page)
 │   │   ├── donor/                  # DonorOverview, MyDonationRequests, CreateDonationRequest, StatusBadge
 │   │   ├── volunteer/              # VolunteerDashboard, VolunteerAllBloodRequests
-│   │   ├── admin/                  # AdminDashboard
+│   │   ├── admin/                  # AdminDashboard · AdminAllUsers
 │   │   └── (shared pieces planned: PageHeader, DataTable, Pagination, StatCard, EmptyState, ListFilters, RoleBadge)
 │   ├── requests/                   # RequestCard, RequestForm, StatusBadge, ConfirmButton
 │   ├── funding/                    # ContributeForm, PaymentResult, PaymentStatusBadge
@@ -148,7 +149,8 @@ Current state (reference-clone stage, owner decision: *"keep static for now"*) �
 - The **volunteer overview** (`/dashboard/volunteer` → `dashboard/volunteer/VolunteerDashboard`) is a static clone: welcome banner (Rafiqul Islam), 3 read-only stat cards (1,482 / $12,480 / 638 with pills), Chart.js doughnut (Done 512 / In Progress 29 / Pending 42 / Canceled 55) + activity bar chart with Daily/Weekly/Monthly tabs (Monthly default; chart recreated on tab change), 3 recent updates; "Manage request statuses" links to the volunteer list below.
 - The **volunteer all blood requests** page (`/dashboard/volunteer/all-blood-requests` → `dashboard/volunteer/VolunteerAllBloodRequests`) is a static clone: 8 hardcoded requests, status filter pills with counts + results summary, desktop table + stacked mobile cards (`xl` breakpoint, same split as MyDonationRequests), pagination (5/page), no-results state. Status-dependent actions (Pending → Mark In Progress; In Progress → Mark Done + Cancel; Done/Canceled → View only) open a confirmation modal (Cancel/scrim/Escape close); confirming updates **local state** and shows the reference's feedback banner **plus** a Sonner toast (AP-22). `StatusBadge` gained an optional `dot` prop (the volunteer reference pills show a leading status dot). View links to `/donation-requests/:id`.
 - The **admin overview** (`/dashboard/admin` → `dashboard/admin/AdminDashboard`) is a static clone: welcome banner (Tariq Ahmed), 3 stat cards (1,482 / $12,480 / $ note "186 contributions this quarter" + pill +14.2% / 638 Active), Chart.js doughnut (same 512/29/42/55 breakdown, "Platform-wide request breakdown") + **Requests & Funding Activity** grouped bar chart (requests red `#C81E1E` + funding teal `#006A63`, Jul–Dec, legend inline in the header, **no timeframe tabs**), and a 4-item Recent Platform Activity list; "View all requests" links to `/dashboard/admin/all-blood-requests`.
-- The **dashboard shell** is hosted by `app/dashboard/layout.tsx` — one `SidebarProvider` for every `/dashboard/*` route (shadcn `sidebar` + DropBuddy colours, `AP-22`); nav active state and the header tabs (Dashboard/Funding/Profile) derive from `usePathname()` instead of a per-page prop. Suite flavor (brand, user card, workspace links, header pill/avatar) follows the route — donor by default, `pathname.startsWith("/dashboard/volunteer")` → Volunteer Suite (Rafiqul Islam, tertiary colours), `pathname.startsWith("/dashboard/admin")` → Admin Suite (Tariq Ahmed, primary colours) — a **static-clone heuristic** until auth wiring delivers the role from the session. Role gating (`requireRole`) and the planned role-aware `dashboard/{donor|volunteer|admin}/layout.tsx` (§2) arrive with the auth wiring.
+- The **admin All Users directory** (`/dashboard/admin/all-users` → `dashboard/admin/AdminAllUsers`) is a static clone: heading + "Back to Overview" link, status filter pills with live counts (All Users 9 / Active 7 / Blocked 2) + "Showing 1–6 of 9 users", desktop table (USER / BLOOD & LOCATION / ROLE / STATUS / ACTIONS) with stacked cards below `xl`, and page-size-6 pagination. Each row's ACTIONS cell holds a single shadcn **three-dot (⋮) dropdown menu** (`ui/dropdown-menu.tsx`, Base UI) whose items are computed from role/status — Make Volunteer (donor), Make Admin (non-admin), Block (active) / Unblock (blocked); the signed-in admin's row shows a plain "Current Admin" label instead of a menu. Selecting an item closes the menu and runs through the per-action confirmation modal, then updates the local `users` state with **both** the feedback banner and a sonner toast (AP-22). Menu closes on select/Escape/outside click and is fully keyboard-operable with a visible focus ring. Client-side only — no API calls until user management endpoints exist.
+- The **dashboard shell** is hosted by `app/dashboard/layout.tsx` — one `SidebarProvider` for every `/dashboard/*` route (shadcn `sidebar` + DropBuddy colours, `AP-22`); nav active state, the header tabs (Dashboard/Funding/Profile) and the topbar **breadcrumb `Workspace > <page>`** (reference header; label from `usePathname()` via a small route→label map with a prettified last-segment fallback) derive from `usePathname()` instead of a per-page prop. Suite flavor (brand, user card, workspace links, header pill/avatar) follows the route — donor by default, `pathname.startsWith("/dashboard/volunteer")` → Volunteer Suite (Rafiqul Islam, tertiary colours), `pathname.startsWith("/dashboard/admin")` → Admin Suite (Tariq Ahmed, primary colours) — a **static-clone heuristic** until auth wiring delivers the role from the session. Role gating (`requireRole`) and the planned role-aware `dashboard/{donor|volunteer|admin}/layout.tsx` (§2) arrive with the auth wiring.
 
 When wiring is approved, the details fix is part of it:
 
