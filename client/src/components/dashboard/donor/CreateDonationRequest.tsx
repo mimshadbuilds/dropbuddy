@@ -4,21 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { ArrowLeft, Check, Send } from "lucide-react";
-
-// Static clone — district/upazila options mirror the Stitch reference.
-// They get replaced by `GET /api/v1/locations/*` when the form is wired to the API.
-const UPAZILA_MAP: Record<string, string[]> = {
-    Dhaka: ["Dhanmondi", "Gulshan", "Mirpur", "Uttara", "Mohammadpur", "Shahbagh"],
-    Chattogram: ["Panchlaish", "Kotwali", "Pahartali", "Halishahar", "Agrabad"],
-    Sylhet: ["Zindabazar", "Beanibazar", "Golapganj", "Companiganj"],
-    Rajshahi: ["Boalia", "Motihar", "Shah Makhdum", "Paba"],
-    Khulna: ["Sonadanga", "Khalishpur", "Daulatpur", "Dumuria"],
-    Barishal: ["Kotwali", "Babuganj", "Bakerganj", "Uzirpur"],
-    Rangpur: ["Rangpur Sadar", "Gangachara", "Kaunia", "Mithapukur"],
-    Mymensingh: ["Mymensingh Sadar", "Trishal", "Bhaluka", "Muktagachha"],
-};
-
-const DISTRICTS = Object.keys(UPAZILA_MAP);
+import { DISTRICTS, UPAZILA_MAP } from "@/lib/locations";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 

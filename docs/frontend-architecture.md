@@ -44,25 +44,17 @@ client/src/
 │   │   ├── success/page.tsx · fail/page.tsx · cancel/page.tsx   # gateway result pages (docs/external-services.md §3)
 │   ├── api/auth/[...all]/route.ts  # toNextJsHandler(auth) — Better Auth handler (APPROVED Option A)
 │   └── dashboard/
-│       ├── page.tsx                # role-aware redirect → /dashboard/{donor|volunteer|admin}
-│       ├── donor/
-│       │   ├── layout.tsx          # requireRole('donor') → <DashboardShell>
-│       │   ├── page.tsx            # overview
-│       │   ├── profile/page.tsx
-│       │   ├── requests/page.tsx · requests/new/page.tsx · requests/[id]/edit/page.tsx
-│       │   └── funding/page.tsx    # own contribution history
-│       ├── volunteer/
-│       │   ├── layout.tsx          # requireRole('volunteer')
-│       │   ├── page.tsx · requests/page.tsx · requests/new/page.tsx · funding/page.tsx
-│       └── admin/
-│           ├── layout.tsx          # requireRole('admin')
-│           ├── page.tsx · users/page.tsx · requests/page.tsx · payments/page.tsx · funding/page.tsx
+│       ├── layout.tsx            # hosts DashboardShell + header tabs (one shell for all /dashboard/* routes)
+│       ├── page.tsx              # role-aware redirect → /dashboard/{donor|volunteer|admin}
+│       ├── funding/page.tsx      # funding page (static clone, BR-11)
+│       ├── my-donation-requests/page.tsx · create-donation-request/page.tsx · profile/page.tsx   # static clones (donor pages; route files are thin wrappers)
 ├── components/
 │   ├── ui/                         # shadcn/ui primitives (AP-22 — added selectively, never in bulk)
 │   ├── landing/                    # Navbar, Footer — shared across public pages
 │   ├── home/                       # Hero, FeaturedContent — homepage-only sections
 │   ├── auth/                       # LoginForm, RegisterForm
 │   ├── dashboard/                  # DashboardShell (shared, hosted by app/dashboard/layout.tsx) + role folders
+│   │   ├── Profile.tsx             # shared profile design (My Profile page)
 │   │   ├── donor/                  # DonorOverview, MyDonationRequests, CreateDonationRequest, StatusBadge
 │   │   ├── volunteer/              # planned — created with the first volunteer component
 │   │   ├── admin/                  # planned — created with the first admin component
@@ -79,8 +71,8 @@ client/src/
 │   ├── mongodb.ts                  # native mongodb client for the Better Auth adapter
 │   ├── utils.ts                    # cn() helper
 │   ├── format.ts                   # date/number formatting
+│   ├── locations.ts                # static district/upazila options for the create-request + profile forms (mirrored to `GET /api/v1/locations/*` when wired)
 │   └── list-query.ts               # list query param parsing shared by list pages
-├── data/                           # static constants (blood groups, districts) — only if required by forms
 └── types/
     └── api-types.ts                # DTOs mirroring the server envelopes (docs/api-design.md §2)
 ```
@@ -150,6 +142,7 @@ Current state (reference-clone stage, owner decision: *"keep static for now"*) �
 - The **search donors** page filters a static 12-donor array client-side; it never calls the `donorSearch` module.
 - The **funding** page (`/dashboard/funding`, `DashboardShell` + `Funding`) is a static clone: 8 hardcoded records, simulated local contribution (stats/records update in state only), no auth gate (assignment §8 says private), and **Stripe wording kept verbatim from the Stitch reference** — no Stripe package is installed and no payment functionality exists; provider integration (SSLCommerz primary, `AP-15`) happens in the API phase.
 - The **my requests** page (`/dashboard/my-donation-requests` → `dashboard/donor/MyDonationRequests`) is a static clone: 7 hardcoded requests, status filter + pagination (5/page) + Done/Cancel/delete operate on local state only (with Sonner toasts, `AP-22`); it never calls `GET /api/v1/requests`. **Create Request** (`/dashboard/create-donation-request` → `dashboard/donor/CreateDonationRequest`) validates and shows the success banner + toast entirely client-side — no `POST` yet; its district/upazila options are the reference's hardcoded map (the API path `GET /api/v1/locations/*` already exists and is used by `register-form.tsx`).
+- The **profile** page (`/dashboard/profile` → `components/dashboard/Profile.tsx`) is a static clone: hardcoded profile (Nadia Rahman, O+, Dhaka/Dhanmondi), read-only ↔ edit mode toggle with local state, **Email is always read-only** (Locked note), Cancel discards edits, Save validates the name (empty → inline error + focus) and shows the success banner + toast (AP-22). Avatar is chosen via the file input using `FileReader` → data URL preview; `next/image` renders it (`unoptimized`). District/upazila options come from the shared `lib/locations.ts`. It never calls an API. The reference also syncs the profile name/avatar to the shell sidebar/topbar/drawer; here those displays are static (no cross-component state lift).
 - The **dashboard shell** is hosted by `app/dashboard/layout.tsx` — one `SidebarProvider` for every `/dashboard/*` route (shadcn `sidebar` + DropBuddy colours, `AP-22`); nav active state and the header tabs (Dashboard/Funding/Profile) derive from `usePathname()` instead of a per-page prop. Role gating (`requireRole`) and the planned role-aware `dashboard/{donor|volunteer|admin}/layout.tsx` (§2) arrive with the auth wiring.
 
 When wiring is approved, the details fix is part of it:
