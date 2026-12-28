@@ -13,6 +13,7 @@ import {
     LogOut,
     PlusCircle,
     User,
+    Users,
     Wallet,
 } from "lucide-react";
 import {
@@ -46,6 +47,14 @@ const WORKSPACE_LINKS = [
 const VOLUNTEER_WORKSPACE_LINKS = [
     { label: "Overview", href: "/dashboard/volunteer", icon: LayoutGrid },
     { label: "All Blood Requests", href: "/dashboard/volunteer/all-blood-requests", icon: Droplets },
+];
+
+const ADMIN_WORKSPACE_LINKS = [
+    { label: "Overview", href: "/dashboard/admin", icon: LayoutGrid },
+    { label: "All Users", href: "/dashboard/admin/all-users", icon: Users },
+    { label: "All Blood Requests", href: "/dashboard/admin/all-blood-requests", icon: Droplets },
+    { label: "Create Requests", href: "/dashboard/create-donation-request", icon: PlusCircle },
+    { label: "Funding", href: "/dashboard/funding", icon: Wallet },
 ];
 
 const QUICK_LINKS = [
@@ -96,6 +105,7 @@ function DashboardSidebar({ onAskAssistant }: { onAskAssistant: () => void }) {
     // Static-clone stage: suite flavor follows the route until auth wiring
     // delivers the role from the session (docs/frontend-architecture.md §5.1).
     const isVolunteer = pathname.startsWith("/dashboard/volunteer");
+    const isAdmin = pathname.startsWith("/dashboard/admin");
 
     function closeMobile() {
         setOpenMobile(false);
@@ -148,7 +158,7 @@ function DashboardSidebar({ onAskAssistant }: { onAskAssistant: () => void }) {
                                     <span className="text-on-surface-variant">buddy</span>
                                 </span>
                                 <span className="truncate font-body text-label-sm text-on-surface-variant">
-                                    {isVolunteer ? "Volunteer Suite" : "Donor Suite"}
+                                    {isAdmin ? "Admin Suite" : isVolunteer ? "Volunteer Suite" : "Donor Suite"}
                                 </span>
                             </div>
                         </SidebarMenuButton>
@@ -163,23 +173,23 @@ function DashboardSidebar({ onAskAssistant }: { onAskAssistant: () => void }) {
                                     isVolunteer ? "bg-tertiary-container text-on-tertiary-container" : "bg-primary-container text-on-primary"
                                 }`}
                             >
-                                {isVolunteer ? "RI" : "NR"}
+                                {isAdmin ? "TA" : isVolunteer ? "RI" : "NR"}
                             </div>
                             <span
                                 className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-success border-2 border-surface-container-lowest"
-                                title={isVolunteer ? "Active volunteer" : "Active donor"}
+                                title={isAdmin ? "Active admin" : isVolunteer ? "Active volunteer" : "Active donor"}
                             />
                         </div>
                         <div className="min-w-0 flex-1">
                             <p className="font-title text-body-md text-on-surface truncate">
-                                {isVolunteer ? "Rafiqul Islam" : "Nadia Rahman"}
+                                {isAdmin ? "Tariq Ahmed" : isVolunteer ? "Rafiqul Islam" : "Nadia Rahman"}
                             </p>
                             <div className="flex items-center gap-1.5 mt-0.5">
                                 <span className={`font-label text-label-sm ${isVolunteer ? "text-tertiary" : "text-primary"}`}>
-                                    {isVolunteer ? "Volunteer" : "Donor"}
+                                    {isAdmin ? "Admin" : isVolunteer ? "Volunteer" : "Donor"}
                                 </span>
                                 <span className="text-outline" aria-hidden="true">•</span>
-                                <span className="font-mono text-mono-md text-on-surface-variant">{isVolunteer ? "AB+" : "O+"}</span>
+                                <span className="font-mono text-mono-md text-on-surface-variant">{isVolunteer || isAdmin ? "AB+" : "O+"}</span>
                             </div>
                         </div>
                     </div>
@@ -190,7 +200,7 @@ function DashboardSidebar({ onAskAssistant }: { onAskAssistant: () => void }) {
                 <SidebarGroup>
                     <SidebarGroupLabel>Workspace</SidebarGroupLabel>
                     <SidebarGroupContent>
-                        {navLinks(isVolunteer ? VOLUNTEER_WORKSPACE_LINKS : WORKSPACE_LINKS)}
+                        {navLinks(isAdmin ? ADMIN_WORKSPACE_LINKS : isVolunteer ? VOLUNTEER_WORKSPACE_LINKS : WORKSPACE_LINKS)}
                     </SidebarGroupContent>
                 </SidebarGroup>
 
@@ -241,6 +251,7 @@ function DashboardSidebar({ onAskAssistant }: { onAskAssistant: () => void }) {
 function DashboardHeader() {
     const pathname = usePathname();
     const isVolunteer = pathname.startsWith("/dashboard/volunteer");
+    const isAdmin = pathname.startsWith("/dashboard/admin");
 
     return (
         <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 bg-surface-container-lowest border-b border-outline-variant flex items-center justify-between gap-4 shrink-0">
@@ -283,16 +294,16 @@ function DashboardHeader() {
                         isVolunteer ? "bg-tertiary-container text-on-tertiary-container" : "bg-primary-tint text-primary"
                     }`}
                 >
-                    {isVolunteer ? "Volunteer" : "Donor"}
+                    {isAdmin ? "Admin" : isVolunteer ? "Volunteer" : "Donor"}
                 </span>
 
                 <div
                     className={`w-8 h-8 rounded-full flex items-center justify-center font-title text-label-sm shrink-0 ${
                         isVolunteer ? "bg-tertiary-container text-on-tertiary-container" : "bg-primary-container text-on-primary"
                     }`}
-                    title={isVolunteer ? "Rafiqul Islam (Volunteer)" : "Nadia Rahman (O+)"}
+                    title={isAdmin ? "Tariq Ahmed (Admin)" : isVolunteer ? "Rafiqul Islam (Volunteer)" : "Nadia Rahman (O+)"}
                 >
-                    {isVolunteer ? "RI" : "NR"}
+                    {isAdmin ? "TA" : isVolunteer ? "RI" : "NR"}
                 </div>
             </div>
         </header>
