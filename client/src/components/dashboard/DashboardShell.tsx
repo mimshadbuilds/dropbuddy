@@ -43,6 +43,11 @@ const WORKSPACE_LINKS = [
     { label: "Funding", href: "/dashboard/funding", icon: Wallet },
 ];
 
+const VOLUNTEER_WORKSPACE_LINKS = [
+    { label: "Overview", href: "/dashboard/volunteer", icon: LayoutGrid },
+    { label: "All Blood Requests", href: "/dashboard/volunteer/all-blood-requests", icon: Droplets },
+];
+
 const QUICK_LINKS = [
     { label: "Homepage", href: "/", icon: Home },
     { label: "Update Profile", href: "/dashboard/profile", icon: User },
@@ -87,6 +92,10 @@ export function DashboardShell({ children }: DashboardShellProps) {
 function DashboardSidebar({ onAskAssistant }: { onAskAssistant: () => void }) {
     const pathname = usePathname();
     const { setOpenMobile } = useSidebar();
+
+    // Static-clone stage: suite flavor follows the route until auth wiring
+    // delivers the role from the session (docs/frontend-architecture.md §5.1).
+    const isVolunteer = pathname.startsWith("/dashboard/volunteer");
 
     function closeMobile() {
         setOpenMobile(false);
@@ -139,7 +148,7 @@ function DashboardSidebar({ onAskAssistant }: { onAskAssistant: () => void }) {
                                     <span className="text-on-surface-variant">buddy</span>
                                 </span>
                                 <span className="truncate font-body text-label-sm text-on-surface-variant">
-                                    Donor Suite
+                                    {isVolunteer ? "Volunteer Suite" : "Donor Suite"}
                                 </span>
                             </div>
                         </SidebarMenuButton>
@@ -149,15 +158,28 @@ function DashboardSidebar({ onAskAssistant }: { onAskAssistant: () => void }) {
                 <div className="group-data-[collapsible=icon]:hidden">
                     <div className="p-2.5 rounded-md bg-surface-container-low border border-outline-variant flex items-center gap-3">
                         <div className="relative shrink-0">
-                            <div className="w-9 h-9 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-title text-label-lg">NR</div>
-                            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-success border-2 border-surface-container-lowest" title="Active donor" />
+                            <div
+                                className={`w-9 h-9 rounded-full flex items-center justify-center font-title text-label-lg ${
+                                    isVolunteer ? "bg-tertiary-container text-on-tertiary-container" : "bg-primary-container text-on-primary"
+                                }`}
+                            >
+                                {isVolunteer ? "RI" : "NR"}
+                            </div>
+                            <span
+                                className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-success border-2 border-surface-container-lowest"
+                                title={isVolunteer ? "Active volunteer" : "Active donor"}
+                            />
                         </div>
                         <div className="min-w-0 flex-1">
-                            <p className="font-title text-body-md text-on-surface truncate">Nadia Rahman</p>
+                            <p className="font-title text-body-md text-on-surface truncate">
+                                {isVolunteer ? "Rafiqul Islam" : "Nadia Rahman"}
+                            </p>
                             <div className="flex items-center gap-1.5 mt-0.5">
-                                <span className="font-label text-label-sm text-primary">Donor</span>
+                                <span className={`font-label text-label-sm ${isVolunteer ? "text-tertiary" : "text-primary"}`}>
+                                    {isVolunteer ? "Volunteer" : "Donor"}
+                                </span>
                                 <span className="text-outline" aria-hidden="true">•</span>
-                                <span className="font-mono text-mono-md text-on-surface-variant">O+</span>
+                                <span className="font-mono text-mono-md text-on-surface-variant">{isVolunteer ? "AB+" : "O+"}</span>
                             </div>
                         </div>
                     </div>
@@ -167,7 +189,9 @@ function DashboardSidebar({ onAskAssistant }: { onAskAssistant: () => void }) {
             <SidebarContent>
                 <SidebarGroup>
                     <SidebarGroupLabel>Workspace</SidebarGroupLabel>
-                    <SidebarGroupContent>{navLinks(WORKSPACE_LINKS)}</SidebarGroupContent>
+                    <SidebarGroupContent>
+                        {navLinks(isVolunteer ? VOLUNTEER_WORKSPACE_LINKS : WORKSPACE_LINKS)}
+                    </SidebarGroupContent>
                 </SidebarGroup>
 
                 <SidebarGroup>
@@ -216,6 +240,7 @@ function DashboardSidebar({ onAskAssistant }: { onAskAssistant: () => void }) {
 
 function DashboardHeader() {
     const pathname = usePathname();
+    const isVolunteer = pathname.startsWith("/dashboard/volunteer");
 
     return (
         <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 bg-surface-container-lowest border-b border-outline-variant flex items-center justify-between gap-4 shrink-0">
@@ -253,9 +278,22 @@ function DashboardHeader() {
                     <Bell className="w-4 h-4" aria-hidden="true" />
                 </button>
 
-                <span className="px-2.5 py-1 rounded-full bg-primary-tint text-primary font-label text-label-sm uppercase tracking-wide">Donor</span>
+                <span
+                    className={`px-2.5 py-1 rounded-full font-label text-label-sm uppercase tracking-wide ${
+                        isVolunteer ? "bg-tertiary-container text-on-tertiary-container" : "bg-primary-tint text-primary"
+                    }`}
+                >
+                    {isVolunteer ? "Volunteer" : "Donor"}
+                </span>
 
-                <div className="w-8 h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-title text-label-sm shrink-0" title="Nadia Rahman (O+)">NR</div>
+                <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center font-title text-label-sm shrink-0 ${
+                        isVolunteer ? "bg-tertiary-container text-on-tertiary-container" : "bg-primary-container text-on-primary"
+                    }`}
+                    title={isVolunteer ? "Rafiqul Islam (Volunteer)" : "Nadia Rahman (O+)"}
+                >
+                    {isVolunteer ? "RI" : "NR"}
+                </div>
             </div>
         </header>
     );
