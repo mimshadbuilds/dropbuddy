@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import {
     ArrowLeft,
     Check,
-    CheckCircle2,
     ChevronLeft,
     ChevronRight,
     Eye,
@@ -16,6 +15,7 @@ import {
     X,
 } from "lucide-react";
 import { StatusBadge, type RequestStatus } from "../donor/StatusBadge";
+import { ActionsMenu, type ActionItem } from "../ActionsMenu";
 
 type DonationRequest = {
     id: string;
@@ -53,13 +53,6 @@ const FILTERS: { key: string; label: string }[] = [
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 const PAGE_SIZE = 5;
-
-function statusLabel(status: RequestStatus) {
-    if (status === "inprogress") return "In Progress";
-    if (status === "done") return "Done";
-    if (status === "canceled") return "Canceled";
-    return "Pending";
-}
 
 export function AdminAllBloodRequests() {
     const [requests, setRequests] = useState<DonationRequest[]>(INITIAL_REQUESTS);
@@ -142,43 +135,16 @@ export function AdminAllBloodRequests() {
             : `Showing ${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + visible.length} of ${filtered.length} request${filtered.length === 1 ? "" : "s"}`;
 
     function actionsFor(request: DonationRequest) {
-        return (
-            <>
-                {request.status === "inprogress" && (
-                    <button
-                        type="button"
-                        onClick={() => markDone(request)}
-                        className="min-h-[34px] px-2.5 py-1.5 rounded bg-secondary text-on-secondary hover:bg-secondary/90 font-label text-label-sm inline-flex items-center gap-1 whitespace-nowrap transition-colors duration-state-change ease-state-change"
-                    >
-                        <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>Done</span>
-                    </button>
-                )}
-                <Link
-                    href={`/donation-requests/${request.id}`}
-                    className="min-h-[34px] px-2.5 py-1.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-sm inline-flex items-center gap-1 whitespace-nowrap transition-colors duration-state-change ease-state-change"
-                >
-                    <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>View</span>
-                </Link>
-                <button
-                    type="button"
-                    onClick={() => openEdit(request)}
-                    className="min-h-[34px] px-2.5 py-1.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-sm inline-flex items-center gap-1 whitespace-nowrap transition-colors duration-state-change ease-state-change"
-                >
-                    <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Edit</span>
-                </button>
-                <button
-                    type="button"
-                    onClick={() => setDeletingId(request.id)}
-                    className="min-h-[34px] px-2.5 py-1.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-error-container hover:text-on-error-container hover:border-error-container text-error font-label text-label-sm inline-flex items-center gap-1 whitespace-nowrap transition-colors duration-state-change ease-state-change"
-                >
-                    <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Delete</span>
-                </button>
-            </>
+        const items: ActionItem[] = [];
+        if (request.status === "inprogress") {
+            items.push({ label: "Done", icon: Check, onClick: () => markDone(request) });
+        }
+        items.push(
+            { label: "View", icon: Eye, href: `/donation-requests/${request.id}` },
+            { label: "Edit", icon: Pencil, onClick: () => openEdit(request) },
+            { label: "Delete", icon: Trash2, destructive: true, onClick: () => setDeletingId(request.id) },
         );
+        return <ActionsMenu label={`Actions for ${request.recipient}`} items={items} />;
     }
 
     return (

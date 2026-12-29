@@ -18,6 +18,7 @@ import {
     X,
 } from "lucide-react";
 import { StatusBadge, type RequestStatus } from "./StatusBadge";
+import { ActionsMenu, type ActionItem } from "../ActionsMenu";
 
 type DonationRequest = {
     id: string;
@@ -94,6 +95,22 @@ export function MyDonationRequests() {
     function countFor(key: string) {
         if (key === "all") return requests.length;
         return requests.filter((request) => request.status === key).length;
+    }
+
+    function actionsFor(request: DonationRequest) {
+        const items: ActionItem[] = [];
+        if (request.status === "inprogress") {
+            items.push(
+                { label: "Done", icon: Check, onClick: () => markStatus(request.id, "done") },
+                { label: "Cancel", icon: X, destructive: true, onClick: () => markStatus(request.id, "canceled") },
+            );
+        }
+        items.push(
+            { label: "View", icon: Eye, href: `/donation-requests/${request.id}` },
+            { label: "Edit", icon: Pencil, href: `#edit-${request.id}` },
+            { label: "Delete", icon: Trash2, destructive: true, onClick: () => setDeleteTarget(request) },
+        );
+        return <ActionsMenu label={`Actions for ${request.recipient}`} items={items} />;
     }
 
     const summary =
@@ -238,52 +255,7 @@ export function MyDonationRequests() {
                                                     )}
                                                 </td>
                                                 <td className="px-5 py-4 align-middle">
-                                                    <div className="flex items-center justify-end gap-1.5">
-                                                        {request.status === "inprogress" && (
-                                                            <>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => markStatus(request.id, "done")}
-                                                                    className="min-h-[32px] px-2.5 py-1 rounded-sm bg-success-container text-on-success-container hover:bg-success hover:text-on-success font-label text-label-sm transition-colors duration-state-change ease-state-change"
-                                                                >
-                                                                    Done
-                                                                </button>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => markStatus(request.id, "canceled")}
-                                                                    className="min-h-[32px] px-2.5 py-1 rounded-sm bg-error-container text-on-error-container hover:bg-error hover:text-on-error font-label text-label-sm transition-colors duration-state-change ease-state-change"
-                                                                >
-                                                                    Cancel
-                                                                </button>
-                                                            </>
-                                                        )}
-                                                        <Link
-                                                            href={`/donation-requests/${request.id}`}
-                                                            title="View details"
-                                                            aria-label={`View details for ${request.recipient}`}
-                                                            className="min-h-[32px] min-w-[32px] px-2 rounded-sm border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface inline-flex items-center justify-center gap-1 font-label text-label-sm transition-colors duration-state-change ease-state-change"
-                                                        >
-                                                            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                                                            <span>View</span>
-                                                        </Link>
-                                                        <a
-                                                            href={`#edit-${request.id}`}
-                                                            title="Edit request"
-                                                            aria-label={`Edit request for ${request.recipient}`}
-                                                            className="min-h-[32px] min-w-[32px] p-1.5 rounded-sm border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface-variant hover:text-on-surface inline-flex items-center justify-center transition-colors duration-state-change ease-state-change"
-                                                        >
-                                                            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                                                        </a>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setDeleteTarget(request)}
-                                                            title="Delete request"
-                                                            aria-label={`Delete request for ${request.recipient}`}
-                                                            className="min-h-[32px] min-w-[32px] p-1.5 rounded-sm border border-outline-variant bg-surface-container-lowest hover:bg-error-container text-on-surface-variant hover:text-on-error-container inline-flex items-center justify-center transition-colors duration-state-change ease-state-change"
-                                                        >
-                                                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                                        </button>
-                                                    </div>
+                                                    <div className="flex items-center justify-end">{actionsFor(request)}</div>
                                                 </td>
                                             </tr>
                                         );
@@ -323,52 +295,7 @@ export function MyDonationRequests() {
                                                 </div>
                                             )}
                                         </div>
-                                        <div className="flex flex-col gap-2 pt-3 border-t border-outline-variant">
-                                            {request.status === "inprogress" && (
-                                                <div className="grid grid-cols-2 gap-2">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => markStatus(request.id, "done")}
-                                                        className="min-h-[40px] px-3 py-2 rounded-sm bg-success-container text-on-success-container font-label text-label-sm flex items-center justify-center gap-1.5"
-                                                    >
-                                                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                                                        <span>Done</span>
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => markStatus(request.id, "canceled")}
-                                                        className="min-h-[40px] px-3 py-2 rounded-sm bg-error-container text-on-error-container font-label text-label-sm flex items-center justify-center gap-1.5"
-                                                    >
-                                                        <X className="w-3.5 h-3.5" aria-hidden="true" />
-                                                        <span>Cancel</span>
-                                                    </button>
-                                                </div>
-                                            )}
-                                            <div className="grid grid-cols-3 gap-2">
-                                                <Link
-                                                    href={`/donation-requests/${request.id}`}
-                                                    className="min-h-[40px] px-3 py-2 rounded-sm border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-sm flex items-center justify-center gap-1.5"
-                                                >
-                                                    <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                                                    <span>View</span>
-                                                </Link>
-                                                <a
-                                                    href={`#edit-${request.id}`}
-                                                    className="min-h-[40px] px-3 py-2 rounded-sm border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-sm flex items-center justify-center gap-1.5"
-                                                >
-                                                    <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                                                    <span>Edit</span>
-                                                </a>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setDeleteTarget(request)}
-                                                    className="min-h-[40px] px-3 py-2 rounded-sm border border-outline-variant bg-surface-container-lowest hover:bg-error-container text-error font-label text-label-sm flex items-center justify-center gap-1.5"
-                                                >
-                                                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                                    <span>Delete</span>
-                                                </button>
-                                            </div>
-                                        </div>
+                                        <div className="pt-3 border-t border-outline-variant flex flex-wrap items-center gap-2">{actionsFor(request)}</div>
                                     </article>
                                 );
                             })}

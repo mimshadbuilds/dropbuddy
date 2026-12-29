@@ -15,6 +15,7 @@ import {
     XCircle,
 } from "lucide-react";
 import { StatusBadge, type RequestStatus } from "../donor/StatusBadge";
+import { ActionsMenu, type ActionItem } from "../ActionsMenu";
 
 type DonationRequest = {
     id: string;
@@ -106,8 +107,20 @@ export function VolunteerAllBloodRequests() {
             : `Showing ${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + visible.length} of ${filtered.length} request${filtered.length === 1 ? "" : "s"}`;
 
     function actionsFor(request: DonationRequest) {
-        return (
-            <div className="flex flex-wrap items-center gap-1.5">
+        const items: ActionItem[] = [{ label: "View", icon: Eye, href: `/donation-requests/${request.id}` }];
+        if (request.status === "pending") {
+            items.push({ label: "Mark In Progress", icon: Play, onClick: () => setPendingChange({ id: request.id, nextStatus: "inprogress" }) });
+        }
+        if (request.status === "inprogress") {
+            items.push(
+                { label: "Mark Done", icon: Check, onClick: () => setPendingChange({ id: request.id, nextStatus: "done" }) },
+                { label: "Cancel", icon: XCircle, destructive: true, onClick: () => setPendingChange({ id: request.id, nextStatus: "canceled" }) },
+            );
+        }
+
+        // A lone View doesn't justify a menu — keep the direct button.
+        if (items.length === 1) {
+            return (
                 <Link
                     href={`/donation-requests/${request.id}`}
                     className="min-h-[34px] px-2.5 py-1.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-sm inline-flex items-center gap-1 whitespace-nowrap transition-colors duration-state-change ease-state-change"
@@ -115,38 +128,10 @@ export function VolunteerAllBloodRequests() {
                     <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>View</span>
                 </Link>
-                {request.status === "pending" && (
-                    <button
-                        type="button"
-                        onClick={() => setPendingChange({ id: request.id, nextStatus: "inprogress" })}
-                        className="min-h-[34px] px-2.5 py-1.5 rounded bg-tertiary text-on-tertiary hover:bg-tertiary-container font-label text-label-sm inline-flex items-center gap-1 whitespace-nowrap transition-colors duration-state-change ease-state-change"
-                    >
-                        <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>Mark In Progress</span>
-                    </button>
-                )}
-                {request.status === "inprogress" && (
-                    <>
-                        <button
-                            type="button"
-                            onClick={() => setPendingChange({ id: request.id, nextStatus: "done" })}
-                            className="min-h-[34px] px-2.5 py-1.5 rounded bg-secondary text-on-secondary hover:bg-secondary/90 font-label text-label-sm inline-flex items-center gap-1 whitespace-nowrap transition-colors duration-state-change ease-state-change"
-                        >
-                            <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                            <span>Mark Done</span>
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setPendingChange({ id: request.id, nextStatus: "canceled" })}
-                            className="min-h-[34px] px-2.5 py-1.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-error-container hover:text-on-error-container text-error font-label text-label-sm inline-flex items-center gap-1 whitespace-nowrap transition-colors duration-state-change ease-state-change"
-                        >
-                            <XCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                            <span>Cancel</span>
-                        </button>
-                    </>
-                )}
-            </div>
-        );
+            );
+        }
+
+        return <ActionsMenu label={`Actions for ${request.recipient}`} items={items} />;
     }
 
     return (

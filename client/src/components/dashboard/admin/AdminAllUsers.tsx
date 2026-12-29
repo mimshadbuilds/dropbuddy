@@ -11,18 +11,12 @@ import {
     ChevronLeft,
     ChevronRight,
     MapPin,
-    MoreVertical,
     Shield,
     UserCheck,
     Users,
     X,
 } from "lucide-react";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { ActionsMenu, type ActionItem } from "../ActionsMenu";
 
 type UserRole = "donor" | "volunteer" | "admin";
 type UserStatus = "active" | "blocked";
@@ -157,54 +151,19 @@ export function AdminAllUsers() {
             return <span className="px-2.5 py-1 font-body text-label-sm text-on-surface-variant whitespace-nowrap">Current Admin</span>;
         }
 
-        return (
-            <DropdownMenu>
-                <DropdownMenuTrigger
-                    aria-label={`Actions for ${user.name}`}
-                    className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                    <MoreVertical className="size-4" aria-hidden="true" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" sideOffset={6} className="min-w-44">
-                    {user.role === "donor" && (
-                        <DropdownMenuItem
-                            onClick={() => setPendingAction({ action: "promote-volunteer", id: user.id })}
-                            className="cursor-pointer gap-2"
-                        >
-                            <UserCheck className="size-3.5" aria-hidden="true" />
-                            <span>Make Volunteer</span>
-                        </DropdownMenuItem>
-                    )}
-                    {user.role !== "admin" && (
-                        <DropdownMenuItem
-                            onClick={() => setPendingAction({ action: "promote-admin", id: user.id })}
-                            className="cursor-pointer gap-2"
-                        >
-                            <Shield className="size-3.5" aria-hidden="true" />
-                            <span>Make Admin</span>
-                        </DropdownMenuItem>
-                    )}
-                    {user.status === "active" ? (
-                        <DropdownMenuItem
-                            variant="destructive"
-                            onClick={() => setPendingAction({ action: "block", id: user.id })}
-                            className="cursor-pointer gap-2"
-                        >
-                            <Ban className="size-3.5" aria-hidden="true" />
-                            <span>Block</span>
-                        </DropdownMenuItem>
-                    ) : (
-                        <DropdownMenuItem
-                            onClick={() => setPendingAction({ action: "unblock", id: user.id })}
-                            className="cursor-pointer gap-2"
-                        >
-                            <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                            <span>Unblock</span>
-                        </DropdownMenuItem>
-                    )}
-                </DropdownMenuContent>
-            </DropdownMenu>
+        const items: ActionItem[] = [];
+        if (user.role === "donor") {
+            items.push({ label: "Make Volunteer", icon: UserCheck, onClick: () => setPendingAction({ action: "promote-volunteer", id: user.id }) });
+        }
+        if (user.role !== "admin") {
+            items.push({ label: "Make Admin", icon: Shield, onClick: () => setPendingAction({ action: "promote-admin", id: user.id }) });
+        }
+        items.push(
+            user.status === "active"
+                ? { label: "Block", icon: Ban, destructive: true, onClick: () => setPendingAction({ action: "block", id: user.id }) }
+                : { label: "Unblock", icon: CheckCircle2, onClick: () => setPendingAction({ action: "unblock", id: user.id }) },
         );
+        return <ActionsMenu label={`Actions for ${user.name}`} items={items} />;
     }
 
     // Confirmation copy for each action, straight from the reference.
