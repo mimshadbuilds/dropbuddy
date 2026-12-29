@@ -16,28 +16,20 @@ import {
     ArrowRight,
     Heart,
     AlertCircle,
-    CheckCircle2,
     AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { signUp } from "../../app/lib/auth-client";
+import { publicApiRequest } from "../../lib/api";
 import {
     type DistrictOption,
     type UpazilaOption,
     validateLocationSelection,
 } from "../../lib/actions/location-state";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
-
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 const AVATAR_HINT = "JPG, PNG or WebP (max 2MB)";
-
-interface Envelope<T> {
-    success: boolean;
-    message: string;
-    data: T;
-}
 
 type FieldErrors = Partial<
     Record<
@@ -75,24 +67,20 @@ export function RegisterForm() {
 
     const [errors, setErrors] = useState<FieldErrors>({});
     const [formError, setFormError] = useState<string | null>(null);
-    const [success, setSuccess] = useState(false);
     const [submitting, setSubmitting] = useState(false);
 
     // Load the district list once when the form mounts.
     useEffect(() => {
         let cancelled = false;
-        (async () => {
-            try {
-                const res = await fetch(`${API_BASE}/api/v1/locations/districts`);
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const body = (await res.json()) as Envelope<DistrictOption[]>;
-                if (!cancelled) setDistricts(body.data ?? []);
-            } catch {
+        publicApiRequest<DistrictOption[]>("/api/v1/locations/districts")
+            .then((list) => {
+                if (!cancelled) setDistricts(list);
+            })
+            .catch(() => {
                 if (!cancelled) {
                     setLocationError("Could not load districts — is the API running?");
                 }
-            }
-        })();
+            });
         return () => {
             cancelled = true;
         };
@@ -103,32 +91,21 @@ export function RegisterForm() {
     useEffect(() => {
         if (!district) return;
         const controller = new AbortController();
-        (async () => {
-            try {
-                const res = await fetch(
-                    `${API_BASE}/api/v1/locations/districts/${district.id}/upazilas`,
-                    { signal: controller.signal },
-                );
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const body = (await res.json()) as Envelope<UpazilaOption[]>;
-                setUpazilas(body.data ?? []);
+        publicApiRequest<UpazilaOption[]>(
+            `/api/v1/locations/districts/${district.id}/upazilas`,
+            { signal: controller.signal },
+        )
+            .then((list) => {
+                setUpazilas(list);
                 setLocationError(null);
-            } catch {
+            })
+            .catch(() => {
                 if (!controller.signal.aborted) {
                     setLocationError("Could not load upazilas for the selected district.");
                 }
-            }
-        })();
+            });
         return () => controller.abort();
     }, [district]);
-
-    // Sign-up creates no session (autoSignIn: false) — after a short moment
-    // on the success banner, continue to the login page.
-    useEffect(() => {
-        if (!success) return;
-        const timer = setTimeout(() => router.push("/login"), 1200);
-        return () => clearTimeout(timer);
-    }, [success, router]);
 
     function clearError(key: keyof FieldErrors) {
         setErrors((prev) => {
@@ -196,7 +173,6 @@ export function RegisterForm() {
         e.preventDefault();
 
         setFormError(null);
-        setSuccess(false);
 
         const found = validate();
         setErrors(found);
@@ -210,7 +186,9 @@ export function RegisterForm() {
 
         setSubmitting(true);
         try {
-            const { error } = await signUp.email({
+            // No callbackURL (a full-page better-auth redirect would kill the
+            // welcome toast); navigation is explicit via router below.
+            const { data, error } = await signUp.email({
                 name: name.trim(),
                 email: email.trim(),
                 password,
@@ -224,8 +202,9 @@ export function RegisterForm() {
                 toast.error(message);
                 return;
             }
-            setSuccess(true);
-            toast.success("Registration complete! Your donor profile is ready.");
+            toast.success(`Welcome, ${data?.user?.name || "there"}! Your account was created.`);
+            router.push("/login");
+            router.refresh();
         } catch {
             const message = "Registration failed. Please try again.";
             setFormError(message);
@@ -277,21 +256,6 @@ export function RegisterForm() {
                                 aria-hidden="true"
                             />
                             <span className="font-body text-body-md">{formError}</span>
-                        </div>
-                    )}
-
-                    {/* Form-level success banner */}
-                    {success && (
-                        <div
-                            role="status"
-                            className="mb-5 rounded border border-success/30 bg-success-container px-4 py-3 text-on-success-container flex items-start gap-2.5">
-                            <CheckCircle2
-                                className="w-4 h-4 shrink-0 mt-0.5 text-success"
-                                aria-hidden="true"
-                            />
-                            <span className="font-body text-body-md">
-                                Registration complete! Your donor profile is ready.
-                            </span>
                         </div>
                     )}
 

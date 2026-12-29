@@ -2,25 +2,39 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Camera, Check, Lock, MapPin, Pencil } from "lucide-react";
-import { DISTRICTS, UPAZILA_MAP } from "@/lib/locations";
+import { apiRequest, publicApiRequest, ApiError } from "@/lib/api";
+import type { DistrictOption, UpazilaOption } from "@/lib/actions/location-state";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 type ProfileData = {
     name: string;
     email: string;
+    role: string;
     bloodGroup: string;
     district: string;
     upazila: string;
     avatarDataUrl: string | null;
 };
 
-// Static clone — mirrors the Stitch reference until profile data is wired to the API.
+// Shape returned by GET/PATCH /api/v1/auth/me (server PublicUser).
+type PublicUser = {
+    name: string;
+    email: string;
+    role: string;
+    bloodGroup: string | null;
+    district: string | null;
+    upazila: string | null;
+};
+
+// Shown until the real profile loads (reference clone).
 const INITIAL_PROFILE: ProfileData = {
     name: "Nadia Rahman",
     email: "nadia@dropbuddy.org",
+    role: "donor",
     bloodGroup: "O+",
     district: "Dhaka",
     upazila: "Dhanmondi",
@@ -40,20 +54,94 @@ function getInitials(name: string) {
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+function roleLabel(role: string) {
+    return role.charAt(0).toUpperCase() + role.slice(1);
+}
+
 export function Profile() {
+    const router = useRouter();
     const [profile, setProfile] = useState<ProfileData>(INITIAL_PROFILE); // committed values
     const [draft, setDraft] = useState<ProfileData>(INITIAL_PROFILE); // form values while editing
     const [isEditing, setIsEditing] = useState(false);
     const [showBanner, setShowBanner] = useState(false);
     const [nameError, setNameError] = useState(false);
+    const [saving, setSaving] = useState(false);
     const nameRef = useRef<HTMLInputElement>(null);
+
+    const [districts, setDistricts] = useState<DistrictOption[]>([]);
+    const [upazilas, setUpazilas] = useState<UpazilaOption[]>([]);
+    const [locationError, setLocationError] = useState<string | null>(null);
 
     // The reference focuses the name field when edit mode opens.
     useEffect(() => {
         if (isEditing) nameRef.current?.focus();
     }, [isEditing]);
 
-    const upazilaOptions = UPAZILA_MAP[draft.district] ?? [];
+    // Seed the form from the real profile (GET /api/v1/auth/me, Bearer JWT).
+    useEffect(() => {
+        let cancelled = false;
+        apiRequest<PublicUser>("/api/v1/auth/me")
+            .then((user) => {
+                if (cancelled) return;
+                const seeded: ProfileData = {
+                    name: user.name,
+                    email: user.email,
+                    role: user.role,
+                    bloodGroup: user.bloodGroup?.toUpperCase() ?? "",
+                    district: user.district ?? "",
+                    upazila: user.upazila ?? "",
+                    avatarDataUrl: null,
+                };
+                setProfile(seeded);
+                setDraft(seeded);
+            })
+            .catch((error) => {
+                if (!cancelled) toast.error(error instanceof Error ? error.message : "Could not load your profile.");
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    // District options come from the API (same source as the register form).
+    useEffect(() => {
+        let cancelled = false;
+        publicApiRequest<DistrictOption[]>("/api/v1/locations/districts")
+            .then((list) => {
+                if (!cancelled) setDistricts(list);
+            })
+            .catch(() => {
+                if (!cancelled) setLocationError("Could not load districts — is the API running?");
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    // Upazila options follow the selected district; abort stale responses.
+    useEffect(() => {
+        const picked = districts.find((d) => d.name === draft.district);
+        if (!picked) return;
+        const controller = new AbortController();
+        publicApiRequest<UpazilaOption[]>(
+            `/api/v1/locations/districts/${picked.id}/upazilas`,
+            { signal: controller.signal },
+        )
+            .then((list) => {
+                setUpazilas(list);
+                setLocationError(null);
+                // Repopulated select picks the first upazila while none is chosen.
+                setDraft((prev) => (prev.upazila ? prev : { ...prev, upazila: list[0]?.name ?? "" }));
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) {
+                    setLocationError("Could not load upazilas for the selected district.");
+                }
+            });
+        return () => controller.abort();
+    }, [districts, draft.district]);
+
+    const upazilaOptions = upazilas;
     const initials = getInitials(profile.name);
 
     function startEdit() {
@@ -68,26 +156,70 @@ export function Profile() {
         setIsEditing(false);
     }
 
-    function saveEdit(event: React.FormEvent<HTMLFormElement>) {
+    async function saveEdit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const name = draft.name.trim();
         if (!name) {
             setNameError(true);
             nameRef.current?.focus();
+            toast.error("Please enter your full name.");
             return;
         }
-        const committed = { ...draft, name };
-        setProfile(committed);
-        setDraft(committed);
-        setIsEditing(false);
-        setShowBanner(true);
-        toast.success("Profile updated successfully.");
+
+        // Only the changed fields are sent — a name-only save never re-validates
+        // stored location data the API might reject.
+        const body: Record<string, unknown> = {};
+        if (name !== profile.name) body.name = name;
+        if (draft.bloodGroup.toLowerCase() !== profile.bloodGroup.toLowerCase()) {
+            body.bloodGroup = draft.bloodGroup.toLowerCase(); // lowercase values (AP-18)
+        }
+        if (
+            (draft.district !== profile.district || draft.upazila !== profile.upazila) &&
+            draft.district &&
+            draft.upazila
+        ) {
+            body.district = draft.district;
+            body.upazila = draft.upazila;
+        }
+
+        setSaving(true);
+        try {
+            const user = await apiRequest<PublicUser>("/api/v1/auth/me", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+            });
+            const committed: ProfileData = {
+                ...draft,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+                bloodGroup: user.bloodGroup?.toUpperCase() ?? "",
+                district: user.district ?? "",
+                upazila: user.upazila ?? "",
+            };
+            setProfile(committed);
+            setDraft(committed);
+            setIsEditing(false);
+            setShowBanner(true);
+            toast.success("Profile updated successfully.");
+            router.refresh();
+        } catch (error) {
+            // Surface the first validation detail when the backend sends one.
+            const detail =
+                error instanceof ApiError && Array.isArray(error.details)
+                    ? (error.details as { message?: string }[])[0]?.message
+                    : undefined;
+            toast.error(detail || (error instanceof Error ? error.message : "Could not update profile."));
+        } finally {
+            setSaving(false);
+        }
     }
 
     function onDistrictChange(district: string) {
-        // Changing the district re-selects the new district's first upazila,
-        // exactly like the reference's repopulated <select>.
-        setDraft((prev) => ({ ...prev, district, upazila: UPAZILA_MAP[district]?.[0] ?? "" }));
+        // Changing the district re-selects the new district's first upazila
+        // once its options arrive (the reference's repopulated <select>).
+        setDraft((prev) => ({ ...prev, district, upazila: "" }));
     }
 
     function onAvatarChange(event: React.ChangeEvent<HTMLInputElement>) {
@@ -155,7 +287,7 @@ export function Profile() {
                     <div className="min-w-0 flex flex-col gap-1">
                         <div className="flex flex-wrap items-center gap-2">
                             <h2 className="font-title text-title-lg text-on-surface truncate">{profile.name}</h2>
-                            <span className="px-2.5 py-0.5 rounded-full bg-primary-tint text-primary font-label text-label-sm uppercase tracking-wide">Donor</span>
+                            <span className="px-2.5 py-0.5 rounded-full bg-primary-tint text-primary font-label text-label-sm uppercase tracking-wide">{roleLabel(profile.role)}</span>
                             <span className="px-2.5 py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface font-mono text-mono-md">{profile.bloodGroup}</span>
                         </div>
                         <p className="font-body text-body-md text-on-surface-variant truncate">{profile.email}</p>
@@ -204,7 +336,7 @@ export function Profile() {
                             type="text"
                             ref={nameRef}
                             value={draft.name}
-                            readOnly={!isEditing}
+                            readOnly={!isEditing || saving}
                             aria-invalid={nameError || undefined}
                             aria-describedby={nameError ? "profile-name-error" : undefined}
                             onChange={(event) => {
@@ -248,7 +380,7 @@ export function Profile() {
                         <select
                             id="profile-blood-group"
                             name="bloodGroup"
-                            disabled={!isEditing}
+                            disabled={!isEditing || saving}
                             value={draft.bloodGroup}
                             onChange={(event) => setDraft((prev) => ({ ...prev, bloodGroup: event.target.value }))}
                             className={isEditing ? EDITABLE_SELECT : READONLY_SELECT}
@@ -265,15 +397,20 @@ export function Profile() {
                         <select
                             id="profile-district"
                             name="district"
-                            disabled={!isEditing}
+                            disabled={!isEditing || saving}
                             value={draft.district}
                             onChange={(event) => onDistrictChange(event.target.value)}
                             className={isEditing ? EDITABLE_SELECT : READONLY_SELECT}
                         >
-                            {DISTRICTS.map((district) => (
-                                <option key={district} value={district}>{district}</option>
+                            {districts.map((district) => (
+                                <option key={district.id} value={district.name}>{district.name}</option>
                             ))}
                         </select>
+                        {locationError && (
+                            <p role="alert" className="font-body text-label-sm text-error">
+                                {locationError}
+                            </p>
+                        )}
                     </div>
 
                     {/* Upazila */}
@@ -282,13 +419,13 @@ export function Profile() {
                         <select
                             id="profile-upazila"
                             name="upazila"
-                            disabled={!isEditing}
+                            disabled={!isEditing || saving || upazilaOptions.length === 0}
                             value={draft.upazila}
                             onChange={(event) => setDraft((prev) => ({ ...prev, upazila: event.target.value }))}
                             className={isEditing ? EDITABLE_SELECT : READONLY_SELECT}
                         >
                             {upazilaOptions.map((upazila) => (
-                                <option key={upazila} value={upazila}>{upazila}</option>
+                                <option key={upazila.id} value={upazila.name}>{upazila.name}</option>
                             ))}
                         </select>
                     </div>
@@ -300,16 +437,18 @@ export function Profile() {
                         <button
                             type="button"
                             onClick={cancelEdit}
-                            className="min-h-[44px] px-5 py-2.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg inline-flex items-center justify-center transition-colors duration-state-change ease-state-change focus:outline-none focus:ring-2 focus:ring-primary"
+                            disabled={saving}
+                            className="min-h-[44px] px-5 py-2.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg inline-flex items-center justify-center transition-colors duration-state-change ease-state-change focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                             Cancel
                         </button>
                         <button
                             type="submit"
-                            className="min-h-[44px] px-6 py-2.5 rounded bg-primary hover:bg-primary-container text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-2 transition-colors duration-state-change ease-state-change focus:outline-none focus:ring-2 focus:ring-primary"
+                            disabled={saving}
+                            className="min-h-[44px] px-6 py-2.5 rounded bg-primary hover:bg-primary-container text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-2 transition-colors duration-state-change ease-state-change focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                             <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-                            <span>Save Changes</span>
+                            <span>{saving ? "Saving…" : "Save Changes"}</span>
                         </button>
                     </div>
                 )}

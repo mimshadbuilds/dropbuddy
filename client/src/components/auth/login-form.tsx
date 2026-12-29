@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -14,7 +14,6 @@ import {
     Droplet,
     ShieldCheck,
     AlertCircle,
-    CheckCircle2,
     AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -56,15 +55,13 @@ export function LogInForm() {
 
     const [errors, setErrors] = useState<FieldErrors>({});
     const [formError, setFormError] = useState<string | null>(null);
-    const [success, setSuccess] = useState(false);
     const [submitting, setSubmitting] = useState(false);
 
-    useEffect(() => {
-        if (!success) return;
-        // The dashboard route does not exist yet — send the user home for now.
-        const timer = setTimeout(() => router.push("/"), 1200);
-        return () => clearTimeout(timer);
-    }, [success, router]);
+    // Safe post-sign-in target: only same-site paths (mentorlagbe pattern).
+    const redirectTo = () => {
+        const value = new URLSearchParams(window.location.search).get("redirectTo");
+        return value?.startsWith("/") && !value.startsWith("//") ? value : "/dashboard";
+    };
 
     function clearError(key: keyof FieldErrors) {
         setErrors((prev) => {
@@ -94,7 +91,6 @@ export function LogInForm() {
         e.preventDefault();
 
         setFormError(null);
-        setSuccess(false);
 
         const found = validate();
         setErrors(found);
@@ -107,7 +103,9 @@ export function LogInForm() {
 
         setSubmitting(true);
         try {
-            const { error } = await signIn.email({
+            // No callbackURL here: better-auth would follow it with a full page
+            // load, killing the welcome toast. We navigate via router instead.
+            const { data, error } = await signIn.email({
                 email: email.trim(),
                 password,
             });
@@ -118,8 +116,9 @@ export function LogInForm() {
                 toast.error(message);
                 return;
             }
-            setSuccess(true);
-            toast.success("Signed in successfully.");
+            toast.success(`Welcome back, ${data?.user?.name || "there"}!`);
+            router.push(redirectTo());
+            router.refresh();
         } catch {
             const message = "Please check your email and password and try again.";
             setFormError(message);
@@ -226,22 +225,6 @@ export function LogInForm() {
                                 aria-hidden="true"
                             />
                             <span className="font-body text-body-md">{formError}</span>
-                        </div>
-                    )}
-
-                    {/* Form-level success banner */}
-                    {success && (
-                        <div
-                            role="status"
-                            className="mb-6 rounded border border-success/30 bg-success-container px-4 py-3 text-on-success-container flex items-start gap-2.5"
-                        >
-                            <CheckCircle2
-                                className="w-4 h-4 shrink-0 mt-0.5 text-success"
-                                aria-hidden="true"
-                            />
-                            <span className="font-body text-body-md">
-                                Signed in successfully. Redirecting to your dashboard...
-                            </span>
                         </div>
                     )}
 
