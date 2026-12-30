@@ -5,8 +5,12 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { ArrowLeft, Check, Loader2, Send } from "lucide-react";
 import { useSession } from "@/app/lib/auth-client";
-import { ApiError, apiRequest } from "@/lib/api";
-import { DISTRICTS, UPAZILA_MAP } from "@/lib/locations";
+import { ApiError, apiRequest, publicApiRequest } from "@/lib/api";
+import {
+    type DistrictOption,
+    type UpazilaOption,
+    validateLocationSelection,
+} from "@/lib/actions/location-state";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
@@ -65,8 +69,57 @@ export function CreateDonationRequest() {
     const requesterName = session?.user?.name ?? "";
     const requesterEmail = session?.user?.email ?? "";
 
-    const upazilaOptions = values["recipient-district"] ? UPAZILA_MAP[values["recipient-district"]] ?? [] : [];
+    const [districts, setDistricts] = useState<DistrictOption[]>([]);
+    const [selectedDistrict, setSelectedDistrict] = useState<DistrictOption | null>(null);
+    const [upazilas, setUpazilas] = useState<UpazilaOption[]>([]);
+    const [loadingDistricts, setLoadingDistricts] = useState(true);
+    const [loadingUpazilas, setLoadingUpazilas] = useState(false);
+
     const messageLength = values["request-message"].length;
+
+    // Load the official Bangladesh district list once when the form mounts.
+    useEffect(() => {
+        let cancelled = false;
+        publicApiRequest<DistrictOption[]>("/api/v1/locations/districts")
+            .then((list) => {
+                if (!cancelled) setDistricts(list);
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    toast.error("Could not load districts. Please refresh and try again.");
+                }
+            })
+            .finally(() => {
+                if (!cancelled) setLoadingDistricts(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    // Fetch upazilas whenever the selected district changes; ignore stale responses.
+    useEffect(() => {
+        if (!selectedDistrict) return;
+        let cancelled = false;
+        publicApiRequest<UpazilaOption[]>(
+            `/api/v1/locations/districts/${encodeURIComponent(selectedDistrict.id)}/upazilas`,
+        )
+            .then((list) => {
+                if (!cancelled) setUpazilas(list);
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setUpazilas([]);
+                    toast.error("Could not load upazilas for the selected district.");
+                }
+            })
+            .finally(() => {
+                if (!cancelled) setLoadingUpazilas(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedDistrict]);
 
     // Reference scrolls the success banner into view after submitting.
     useEffect(() => {
@@ -78,8 +131,16 @@ export function CreateDonationRequest() {
         setErrors((prev) => prev.filter((field) => field !== id));
     }
 
-    function onDistrictChange(value: string) {
-        setValues((prev) => ({ ...prev, "recipient-district": value, "recipient-upazila": "" }));
+    function onDistrictChange(districtId: string) {
+        const picked = districts.find((d) => d.id === districtId) ?? null;
+        setSelectedDistrict(picked);
+        setUpazilas([]);
+        setLoadingUpazilas(Boolean(picked));
+        setValues((prev) => ({
+            ...prev,
+            "recipient-district": picked?.name ?? "",
+            "recipient-upazila": "",
+        }));
         setErrors((prev) => prev.filter((field) => field !== "recipient-district" && field !== "recipient-upazila"));
     }
 
@@ -88,11 +149,22 @@ export function CreateDonationRequest() {
         if (submitting) return;
 
         const invalid = REQUIRED_FIELDS.filter((id) => values[id].trim() === "");
+        const locationError = validateLocationSelection({
+            district: selectedDistrict,
+            upazila: values["recipient-upazila"],
+            upazilas,
+        });
+        if (locationError && !invalid.includes("recipient-upazila") && selectedDistrict) {
+            invalid.push("recipient-upazila");
+        }
         setErrors(invalid);
 
-        if (invalid.length > 0) {
+        if (invalid.length > 0 || !selectedDistrict) {
             setCreated(null);
-            document.getElementById(invalid[0])?.focus();
+            if (locationError && selectedDistrict && values["recipient-upazila"]) {
+                toast.error(locationError);
+            }
+            document.getElementById(invalid[0] ?? "recipient-district")?.focus();
             return;
         }
 
@@ -111,7 +183,7 @@ export function CreateDonationRequest() {
             bloodGroup: values["blood-group"],
             hospital: values["hospital-name"].trim(),
             address: values["full-address"].trim(),
-            district: values["recipient-district"],
+            district: selectedDistrict.name,
             upazila: values["recipient-upazila"],
             donationDate: dateValue.toISOString(),
             message: values["request-message"].trim(),
@@ -284,14 +356,15 @@ export function CreateDonationRequest() {
                                 id="recipient-district"
                                 name="recipientDistrict"
                                 required
+                                disabled={loadingDistricts}
                                 aria-invalid={errors.includes("recipient-district") || undefined}
-                                value={values["recipient-district"]}
+                                value={selectedDistrict?.id ?? ""}
                                 onChange={(event) => onDistrictChange(event.target.value)}
-                                className={`${INPUT_CLASS} ${borderClass("recipient-district")}`}
+                                className={`${INPUT_CLASS} ${borderClass("recipient-district")} disabled:bg-surface-container-low disabled:text-on-surface-variant`}
                             >
-                                <option value="">Select district</option>
-                                {DISTRICTS.map((district) => (
-                                    <option key={district} value={district}>{district}</option>
+                                <option value="">{loadingDistricts ? "Loading districts..." : "Select district"}</option>
+                                {districts.map((district) => (
+                                    <option key={district.id} value={district.id}>{district.name}</option>
                                 ))}
                             </select>
                             {errorText("recipient-district", "Please choose the recipient's district.")}
@@ -303,15 +376,21 @@ export function CreateDonationRequest() {
                                 id="recipient-upazila"
                                 name="recipientUpazila"
                                 required
-                                disabled={upazilaOptions.length === 0}
+                                disabled={!selectedDistrict || loadingUpazilas || upazilas.length === 0}
                                 aria-invalid={errors.includes("recipient-upazila") || undefined}
                                 value={values["recipient-upazila"]}
                                 onChange={(event) => update("recipient-upazila", event.target.value)}
                                 className={`${INPUT_CLASS} ${borderClass("recipient-upazila")} disabled:bg-surface-container-low disabled:text-on-surface-variant`}
                             >
-                                <option value="">{upazilaOptions.length === 0 ? "Select district first" : "Select upazila"}</option>
-                                {upazilaOptions.map((upazila) => (
-                                    <option key={upazila} value={upazila}>{upazila}</option>
+                                <option value="">
+                                    {!selectedDistrict
+                                        ? "Select district first"
+                                        : loadingUpazilas
+                                          ? "Loading upazilas..."
+                                          : "Select upazila"}
+                                </option>
+                                {upazilas.map((upazila) => (
+                                    <option key={upazila.id} value={upazila.name}>{upazila.name}</option>
                                 ))}
                             </select>
                             {errorText("recipient-upazila", "Please select an upazila.")}
