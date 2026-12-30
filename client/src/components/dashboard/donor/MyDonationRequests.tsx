@@ -13,6 +13,7 @@ import {
     FilterX,
     Loader2,
     MapPin,
+    Pencil,
     Plus,
     RefreshCw,
     Trash2,
@@ -22,26 +23,25 @@ import { apiRequest, apiRequestPaginated } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { StatusBadge, type RequestStatus } from "./StatusBadge";
 import { ActionsMenu, type ActionItem } from "../ActionsMenu";
+import { EditRequestDialog, type EditableDonationRequest } from "./EditRequestDialog";
 
 type BackendDonationRequest = {
     _id: string;
     recipientName: string;
+    recipientPhone: string;
     hospital: string;
+    address: string;
     district: string;
     upazila: string;
     bloodGroup: string;
     donationDate: string;
+    message: string | null;
     status: RequestStatus;
     confirmedById: string | null;
 };
 
-type DonationRequest = {
-    id: string;
+type DonationRequest = EditableDonationRequest & {
     recipient: string;
-    hospital: string;
-    district: string;
-    upazila: string;
-    bloodGroup: string;
     date: string;
     time: string;
     status: RequestStatus;
@@ -64,10 +64,15 @@ function mapRequest(item: BackendDonationRequest): DonationRequest {
     return {
         id: item._id,
         recipient: item.recipientName,
+        recipientName: item.recipientName,
+        recipientPhone: item.recipientPhone,
         hospital: item.hospital,
+        address: item.address,
         district: item.district,
         upazila: item.upazila,
         bloodGroup: item.bloodGroup,
+        donationDate: item.donationDate,
+        message: item.message ?? "",
         date: datePart,
         time: timePart,
         status: item.status,
@@ -83,6 +88,7 @@ export function MyDonationRequests() {
     const [busyId, setBusyId] = useState<string | null>(null);
     const [activeFilter, setActiveFilter] = useState("all");
     const [currentPage, setCurrentPage] = useState(1);
+    const [editTarget, setEditTarget] = useState<DonationRequest | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<DonationRequest | null>(null);
 
     useEffect(() => {
@@ -188,6 +194,7 @@ export function MyDonationRequests() {
         }
         items.push(
             { label: "View", icon: Eye, href: `/donation-requests/${request.id}` },
+            { label: "Edit", icon: Pencil, onClick: () => setEditTarget(request) },
             { label: "Delete", icon: Trash2, destructive: true, onClick: () => setDeleteTarget(request) },
         );
         return <ActionsMenu label={`Actions for ${request.recipient}`} items={items} />;
@@ -446,6 +453,13 @@ export function MyDonationRequests() {
                     </nav>
                 )}
             </section>
+
+            {/* Edit Request Modal */}
+            <EditRequestDialog
+                request={editTarget}
+                onClose={() => setEditTarget(null)}
+                onSaved={reload}
+            />
 
             {/* Delete Confirmation Modal */}
             {deleteTarget && (
