@@ -6,10 +6,10 @@
 | Project | DropBuddy — blood donation platform |
 | Source of truth | Assignment requirements (business rules in `docs/requirements.md` §3) |
 | Architecture reference | [NS-Sheam/parcel-pro](https://github.com/NS-Sheam/parcel-pro) (`docs/database-design.md`, `api/src/modules/*/ *.model.ts`) |
-| Status | **APPROVED — Stage 2 decisions frozen (22 December 2026)**; Mongoose models implemented for `users`, `donation_requests`, `payments` (Better Auth collections managed by the native driver) |
+| Status | **APPROVED — Stage 2 frozen (22 December 2026)** — no Mongoose models or collections implemented |
 | Companion documents | `docs/requirements.md`, `docs/authentication.md`, `docs/backend-architecture.md`, `docs/api-design.md`, `docs/open-questions.md` |
 
-> This document turns the approved requirements into a concrete MongoDB collection design. It defines only the collections the stated business rules require — no feature collections beyond them (see §6). The models now exist in `server/src/modules/{user,donationRequest,payment}/*.model.ts`; Better Auth manages `sessions`, `accounts`, `verifications` and `jwks` alongside the shared `users` collection (`usePlural: true`).
+> This document turns the approved requirements into a concrete MongoDB collection design. It does not authorise implementation. It defines only the collections the stated business rules require — no feature collections beyond them (see §6).
 
 ---
 

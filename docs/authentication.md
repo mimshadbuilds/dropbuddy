@@ -5,7 +5,7 @@
 | Document | Authentication architecture (Option A), JWT/JWKS integration, RBAC and account status rules |
 | Project | DropBuddy — blood donation platform |
 | Architecture reference | [NS-Sheam/parcel-pro](https://github.com/NS-Sheam/parcel-pro) (`web/lib/auth.ts`, `api/src/middlewares/authenticate.ts`) |
-| Status | **APPROVED (Option A) — Stage 2 decisions frozen (22 December 2026)**; implemented in Next.js (`client/src/app/lib/auth.ts`, `auth-client.ts`) and Express (`authenticate` JWKS middleware) |
+| Status | **APPROVED (Option A) — Stage 2 frozen (22 December 2026); architecture settled; nothing implemented** |
 | Verified against | Better Auth 1.7.x docs (`/docs/plugins/jwt`, `/docs/adapters/mongo`, `/docs/integrations/next`) and the ParcelPro implementation, 21 December 2026 |
 | Companion documents | `docs/requirements.md`, `docs/backend-architecture.md`, `docs/frontend-architecture.md`, `docs/database-design.md`, `docs/open-questions.md` |
 
@@ -43,7 +43,7 @@ lib/auth.ts                                middlewares/authenticate.ts
   })                                          → req.user
 app/api/auth/[...all]/route.ts             middlewares/authorizeRoles.ts
   toNextJsHandler(auth)                      deny-by-default role guard
-app/lib/auth-client.ts
+lib/auth-client.ts
   createAuthClient({ plugins: [jwtClient] })
   getAuthJwtToken() → authClient.token()
 lib/api.ts
@@ -52,24 +52,24 @@ lib/api.ts
 
 ---
 
-## 3. Better Auth configuration in Next.js (APPROVED — implemented)
+## 3. Better Auth configuration in Next.js (PROPOSED details — verify at implementation)
 
-Configuration follows the ParcelPro reference (`web/lib/auth.ts`) and Better Auth 1.7.x; the option names below were verified against the installed package (see `V-1`…`V-3` in `docs/open-questions.md`).
+Configuration follows the ParcelPro reference (`web/lib/auth.ts`) and the current Better Auth 1.7.x documentation. **Exact option names must be re-verified against the installed Better Auth version at implementation time** — this is a documentation checkpoint, not an assumption.
 
-### 3.1 Server config (`client/src/app/lib/auth.ts`)
+### 3.1 Server config (`client/src/lib/auth.ts`)
 
 ```ts
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { bearer, jwt } from "better-auth/plugins";
-import { mongodbAdapter } from "@better-auth/mongo-adapter";     // V-1 resolved
+import { mongodbAdapter } from "better-auth/adapters/mongodb";   // see verification point V-1
 
 export const auth = betterAuth({
   appName: "DropBuddy",
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
   trustedOrigins: [baseURL],
-  database: mongodbAdapter(db, { client, usePlural: true }),      // V-1 resolved
+  database: mongodbAdapter(db, { client, usePlural: true }),      // see V-1
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,           // matches ParcelPro
@@ -94,29 +94,28 @@ export const auth = betterAuth({
 });
 ```
 
-**Verification point V-1 — MongoDB adapter import (resolved).** The installed Better Auth 1.7.x uses the separate `@better-auth/mongo-adapter` package; `client/src/app/lib/auth.ts` imports `mongodbAdapter` from there and calls `mongodbAdapter(db, { client, usePlural: true })` against the shared `dropbuddyDB` database. The snippet above is the approved design shape; the implemented `client/src/app/lib/auth.ts` uses **only** `jwt({ sessionCookieCache: true })` (no `bearer()`/`nextCookies()`), `cookieCache: { enabled: true, strategy: 'jwt', maxAge: 7 days }`, and `user.additionalFields` for `role`, `status`, `district`, `upazila` and `bloodGroup` (the last three required at sign-up, AP-18).
+**Verification point V-1 — MongoDB adapter import.** The ParcelPro reference imports `mongodbAdapter` from `better-auth/adapters/mongodb`. The **current Better Auth docs** (`/docs/adapters/mongo`) require installing a separate package `@better-auth/mongo-adapter`. Which import path is correct depends on the Better Auth version pinned at implementation time — **check the installed package before writing `lib/auth.ts`**. Both expose the same `mongodbAdapter(db, { client, usePlural })` shape. This does not change the architecture, only the import line and one **client-side** dependency (not covered by the backend approval `AP-14` — needs its own approval with the client auth setup).
 
-### 3.2 Next.js route handler (APPROVED pattern — implemented)
+### 3.2 Next.js route handler (APPROVED pattern)
 
 `client/src/app/api/auth/[...all]/route.ts`:
 
 ```ts
-import { auth } from "@/app/lib/auth";
 import { toNextJsHandler } from "better-auth/next-js";
+import { auth } from "@/lib/auth";
 
-export const { POST, GET } = toNextJsHandler(auth);
+export const { GET, POST } = toNextJsHandler(auth);
 ```
 
-### 3.3 Client (`client/src/app/lib/auth-client.ts` — implemented)
+### 3.3 Client (`client/src/lib/auth-client.ts`)
 
 ```ts
 import { createAuthClient } from "better-auth/react";
-import { inferAdditionalFields, jwtClient } from "better-auth/client/plugins";
-import { auth } from "./auth";
+import { jwtClient } from "better-auth/client/plugins";
 
 export const authClient = createAuthClient({
-  baseURL: process.env.NEXT_PUBLIC_BASE_URL as string,
-  plugins: [inferAdditionalFields<typeof auth>(), jwtClient()],
+  baseURL: process.env.NEXT_PUBLIC_BETTER_AUTH_URL ?? "http://localhost:3000",
+  plugins: [jwtClient()],
 });
 
 export async function getAuthJwtToken(): Promise<string | null> {

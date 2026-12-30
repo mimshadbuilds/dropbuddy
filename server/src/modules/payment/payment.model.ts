@@ -7,8 +7,9 @@ import mongoose, { HydratedDocument, Schema, Types } from "mongoose";
 export const PAYMENT_STATUSES = ["initiated", "pending", "success", "failed", "canceled"] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
-// `stripe` is reserved for the deferred fallback only (AP-15) — it can
-// never be set by a request; every record created today is sslcommerz.
+// Both gateways are active: Stripe is the temporary active provider when its
+// credentials are configured; SSLCommerz remains intact and is used otherwise
+// (and for all existing SSLCommerz records/callbacks).
 export const PAYMENT_GATEWAYS = ["sslcommerz", "stripe"] as const;
 export type PaymentGateway = (typeof PAYMENT_GATEWAYS)[number];
 

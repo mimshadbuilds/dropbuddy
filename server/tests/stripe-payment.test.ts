@@ -25,6 +25,8 @@ interface FakePayment {
 
 const store: FakePayment[] = [];
 let nextId = 1;
+let stripeSessionCreateCount = 0;
+let beforeCreate: (() => Promise<void>) | null = null;
 let createSession: (params: any) => Promise<any> = async () => {
     throw new Error("createSession not configured");
 };
@@ -46,7 +48,10 @@ mock.module("../src/config/stripe.js", () => ({
     getStripeClient: () => ({
         checkout: {
             sessions: {
-                create: (params: any) => createSession(params),
+                create: (params: any) => {
+                    stripeSessionCreateCount += 1;
+                    return createSession(params);
+                },
                 retrieve: (id: string) => retrieveSession(id),
             },
         },
@@ -109,7 +114,8 @@ const installSpies = () => {
         listQuery(store.filter((doc) => matches(doc, filter)))) as any);
     spyOn(Payment, "countDocuments").mockImplementation(((filter: any) =>
         Promise.resolve(store.filter((doc) => matches(doc, filter)).length)) as any);
-    spyOn(Payment, "create").mockImplementation(((data: any) => {
+    spyOn(Payment, "create").mockImplementation((async (data: any) => {
+        if (beforeCreate) await beforeCreate();
         const doc: FakePayment = {
             _id: oid(`pay_${nextId++}`),
             userId: oid(String(data.userId)),
@@ -195,6 +201,8 @@ describe("Stripe payment integration", () => {
     beforeEach(() => {
         store.length = 0;
         nextId = 1;
+        stripeSessionCreateCount = 0;
+        beforeCreate = null;
         installSpies();
     });
 
@@ -351,23 +359,42 @@ describe("Stripe payment integration", () => {
         expect(record.status).toBe("success");
     });
 
-    it("prevents concurrent contribution initiation (single payable session)", async () => {
-        createSession = async (params) =>
-            makeSession("DB-CONCURRENT", { id: "cs_test_CONCURRENT", url: "https://checkout.stripe.com/c/pay/cs_test_CONCURRENT" });
-        retrieveSession = async (id: string) =>
-            makeSession("DB-CONCURRENT", { id, payment_status: "unpaid", status: "open" });
+    it("prevents genuine concurrent contribution initiation (single Stripe session)", async () => {
+        let releaseSecondCreate!: () => void;
+        const firstSessionStarted = new Promise<void>((resolve) => {
+            releaseSecondCreate = resolve;
+        });
+        let createCalls = 0;
+        beforeCreate = async () => {
+            createCalls += 1;
+            // Hold the second insert until the first request reaches Stripe,
+            // so both requests pass the initial in-flight check concurrently.
+            if (createCalls === 2) await firstSessionStarted;
+        };
+        createSession = async () => {
+            releaseSecondCreate();
+            return makeSession("DB-RACE", {
+                id: "cs_test_RACE",
+                url: "https://checkout.stripe.com/c/pay/cs_test_RACE",
+            });
+        };
 
-        const first = await initContribution(initInput);
-        expect(first.tranId).toMatch(/^DB-/);
-        try {
-            await initContribution(initInput);
-            throw new Error("second init should have been rejected");
-        } catch (error) {
-            expect(error).toBeInstanceOf(AppError);
-            expect((error as AppError).statusCode).toBe(409);
-            expect((error as AppError).code).toBe(ERROR_CODES.DUPLICATE_RESOURCE);
-        }
+        const settled = await Promise.allSettled([
+            initContribution(initInput),
+            initContribution(initInput),
+        ]);
+        const fulfilled = settled.filter((r) => r.status === "fulfilled");
+        const rejected = settled.filter((r) => r.status === "rejected");
+
+        expect(fulfilled.length).toBe(1);
+        expect(rejected.length).toBe(1);
+        expect(stripeSessionCreateCount).toBe(1);
+        const error = (rejected[0] as PromiseRejectedResult).reason;
+        expect(error).toBeInstanceOf(AppError);
+        expect((error as AppError).statusCode).toBe(409);
+        expect((error as AppError).code).toBe(ERROR_CODES.DUPLICATE_RESOURCE);
         expect(store.filter((d) => d.status === "pending" || d.status === "initiated").length).toBe(1);
+        expect(store.filter((d) => d.status === "canceled").length).toBe(1);
     });
 
     it("verifies own payment via Stripe API and rejects foreign users (404)", async () => {
