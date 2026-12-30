@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { RequestDetails } from "@/components/donation/RequestDetails";
 
 export const metadata = {
@@ -5,5 +6,9 @@ export const metadata = {
 };
 
 export default function DonationRequestDetailsPage() {
-    return <RequestDetails />;
+    return (
+        <Suspense fallback={null}>
+            <RequestDetails />
+        </Suspense>
+    );
 }

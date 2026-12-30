@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+    AlertCircle,
     ArrowRight,
     Building2,
     Calendar,
@@ -12,52 +13,82 @@ import {
     MapPin,
     RefreshCw,
 } from "lucide-react";
+import { publicApiRequestPaginated } from "@/lib/api";
+import { formatDateTime } from "@/lib/format";
 import { Chatbot } from "../home/Chatbot";
 
-type DonationRequest = {
-    id: number;
-    recipient: string;
+interface PublicDonationRequest {
+    _id: string;
+    recipientName: string;
     bloodGroup: string;
     district: string;
     upazila: string;
     hospital: string;
-    dateTime: string;
-};
-
-const PENDING_REQUESTS: DonationRequest[] = [
-    { id: 1, recipient: "Tahmidul Hasan", bloodGroup: "A+", district: "Dhaka", upazila: "Shahbagh", hospital: "Dhaka Medical College Hospital", dateTime: "22 Dec 2026 · 10:30 AM" },
-    { id: 2, recipient: "Mariam Sultana", bloodGroup: "O-", district: "Chattogram", upazila: "Panchlaish", hospital: "Chattogram Medical College Hospital", dateTime: "22 Dec 2026 · 02:00 PM" },
-    { id: 3, recipient: "Rafiqul Islam", bloodGroup: "B+", district: "Sylhet", upazila: "Sylhet Sadar", hospital: "MAG Osmani Medical College", dateTime: "23 Dec 2026 · 09:00 AM" },
-    { id: 4, recipient: "Anika Tabassum", bloodGroup: "O+", district: "Dhaka", upazila: "Dhanmondi", hospital: "Square Hospital", dateTime: "23 Dec 2026 · 04:15 PM" },
-    { id: 5, recipient: "Kamrul Ahsan", bloodGroup: "AB+", district: "Rajshahi", upazila: "Boalia", hospital: "Rajshahi Medical College Hospital", dateTime: "24 Dec 2026 · 11:00 AM" },
-    { id: 6, recipient: "Sultana Razia", bloodGroup: "A-", district: "Khulna", upazila: "Sonadanga", hospital: "Khulna City Medical College", dateTime: "24 Dec 2026 · 03:30 PM" },
-];
+    donationDate: string;
+    status: "pending" | "inprogress" | "done" | "canceled";
+}
 
 const BLOOD_GROUPS = ["ALL", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 export function DonationRequests() {
     const [filter, setFilter] = useState("ALL");
-    const [loading, setLoading] = useState(false);
+    const [requests, setRequests] = useState<PublicDonationRequest[]>([]);
+    const [total, setTotal] = useState(0);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [refreshKey, setRefreshKey] = useState(0);
 
-    const filtered =
-        filter === "ALL"
-            ? PENDING_REQUESTS
-            : PENDING_REQUESTS.filter((r) => r.bloodGroup === filter);
+    useEffect(() => {
+        let cancelled = false;
+        const params = new URLSearchParams({ page: "1", limit: "100" });
+        if (filter !== "ALL") {
+            params.set("bloodGroup", filter);
+        }
+
+        publicApiRequestPaginated<PublicDonationRequest>(`/api/v1/requests?${params.toString()}`)
+            .then(({ data, pagination }) => {
+                if (cancelled) return;
+                setRequests(data);
+                setTotal(pagination.total);
+                setError(null);
+            })
+            .catch((err) => {
+                if (cancelled) return;
+                setRequests([]);
+                setTotal(0);
+                setError(err instanceof Error ? err.message : "Could not load pending donation requests.");
+            })
+            .finally(() => {
+                if (cancelled) return;
+                setLoading(false);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [filter, refreshKey]);
 
     function selectFilter(value: string) {
-        setFilter(value);
+        if (value === filter) return;
         setLoading(true);
-        setTimeout(() => setLoading(false), 280);
+        setError(null);
+        setFilter(value);
     }
 
     function refresh() {
         setLoading(true);
-        setTimeout(() => setLoading(false), 280);
+        setError(null);
+        setRefreshKey((k) => k + 1);
     }
 
     function showAll() {
-        setFilter("ALL");
-        setLoading(false);
+        setLoading(true);
+        setError(null);
+        if (filter === "ALL") {
+            setRefreshKey((k) => k + 1);
+        } else {
+            setFilter("ALL");
+        }
     }
 
     return (
@@ -167,7 +198,30 @@ export function DonationRequests() {
                             </div>
                         </div>
                     </div>
-                ) : filtered.length === 0 ? (
+                ) : error ? (
+                    /* Error state */
+                    <div role="alert" className="max-w-2xl mx-auto rounded-lg border border-outline-variant bg-surface-container-lowest px-6 py-14 sm:py-16 text-center flex flex-col items-center gap-4">
+                        <div className="w-14 h-14 rounded-full bg-error-container text-on-error-container flex items-center justify-center">
+                            <AlertCircle className="w-6 h-6" aria-hidden="true" />
+                        </div>
+                        <div className="flex flex-col gap-1.5 max-w-md">
+                            <h3 className="font-title text-title-lg text-on-surface">
+                                Could not load donation requests
+                            </h3>
+                            <p className="font-body text-body-md text-on-surface-variant text-pretty">
+                                {error}
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={refresh}
+                            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                            <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                            <span>Try again</span>
+                        </button>
+                    </div>
+                ) : requests.length === 0 ? (
                     /* Empty state (filtered blood group has 0 pending requests) */
                     <div className="max-w-2xl mx-auto rounded-lg border border-outline-variant bg-surface-container-lowest px-6 py-14 sm:py-16 text-center flex flex-col items-center gap-4">
                         <div className="w-14 h-14 rounded-full bg-surface-container-low text-on-surface-variant flex items-center justify-center">
@@ -204,15 +258,15 @@ export function DonationRequests() {
                     <div className="flex flex-col gap-6">
                         <div className="flex items-center justify-between">
                             <p className="font-title text-title-md text-on-surface tabular-nums">
-                                {filtered.length} pending{" "}
-                                {filtered.length === 1 ? "request" : "requests"}
+                                {total} pending{" "}
+                                {total === 1 ? "request" : "requests"}
                             </p>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
-                            {filtered.map((req) => (
+                            {requests.map((req) => (
                                 <article
-                                    key={req.id}
+                                    key={req._id}
                                     className="h-full rounded-md border border-outline-variant bg-surface-container-lowest p-5 sm:p-6 flex flex-col justify-between gap-5 transition-colors duration-state-change ease-state-change hover:border-primary/40"
                                 >
                                     <div className="flex flex-col gap-4">
@@ -227,7 +281,7 @@ export function DonationRequests() {
                                         </div>
 
                                         <h3 className="font-title text-title-lg text-on-surface">
-                                            {req.recipient}
+                                            {req.recipientName}
                                         </h3>
 
                                         <ul className="flex flex-col gap-2 text-on-surface-variant">
@@ -241,13 +295,13 @@ export function DonationRequests() {
                                             </li>
                                             <li className="flex items-start gap-2">
                                                 <Calendar className="w-4 h-4 shrink-0 mt-0.5 text-on-surface-variant" aria-hidden="true" />
-                                                <span className="font-body text-body-md tabular-nums">{req.dateTime}</span>
+                                                <span className="font-body text-body-md tabular-nums">{formatDateTime(req.donationDate)}</span>
                                             </li>
                                         </ul>
                                     </div>
 
                                     <Link
-                                        href={`/donation-requests/${req.id}`}
+                                        href={`/donation-requests/${req._id}`}
                                         className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-4 py-2.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                     >
                                         <span>View details</span>

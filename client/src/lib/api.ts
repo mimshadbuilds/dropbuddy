@@ -76,14 +76,30 @@ export async function publicApiRequest<T>(path: string, init: RequestInit = {}):
     return (await fetchEnvelope<T>(path, init, false)).data;
 }
 
+async function fetchPaginated<T>(
+    path: string,
+    init: RequestInit,
+    auth: boolean,
+): Promise<{ data: T[]; pagination: Pagination }> {
+    const body = await fetchEnvelope<T[]>(path, init, auth);
+    if (!body.pagination) {
+        throw new ApiError("Missing pagination info in the response.", 500, "BAD_ENVELOPE");
+    }
+    return { data: body.data, pagination: body.pagination };
+}
+
 /** Authenticated request to a paginated endpoint — data + `pagination` (AP-10). */
 export async function apiRequestPaginated<T>(
     path: string,
     init: RequestInit = {},
 ): Promise<{ data: T[]; pagination: Pagination }> {
-    const body = await fetchEnvelope<T[]>(path, init, true);
-    if (!body.pagination) {
-        throw new ApiError("Missing pagination info in the response.", 500, "BAD_ENVELOPE");
-    }
-    return { data: body.data, pagination: body.pagination };
+    return fetchPaginated<T>(path, init, true);
+}
+
+/** Public request (no token) to a paginated endpoint — data + `pagination`. */
+export async function publicApiRequestPaginated<T>(
+    path: string,
+    init: RequestInit = {},
+): Promise<{ data: T[]; pagination: Pagination }> {
+    return fetchPaginated<T>(path, init, false);
 }
