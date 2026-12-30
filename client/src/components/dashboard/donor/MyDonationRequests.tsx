@@ -4,21 +4,36 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
+    AlertCircle,
     Calendar,
-    Check,
     ChevronLeft,
     ChevronRight,
     Droplets,
     Eye,
     FilterX,
+    Loader2,
     MapPin,
-    Pencil,
     Plus,
+    RefreshCw,
     Trash2,
     X,
 } from "lucide-react";
+import { apiRequest, apiRequestPaginated } from "@/lib/api";
+import { formatDateTime } from "@/lib/format";
 import { StatusBadge, type RequestStatus } from "./StatusBadge";
 import { ActionsMenu, type ActionItem } from "../ActionsMenu";
+
+type BackendDonationRequest = {
+    _id: string;
+    recipientName: string;
+    hospital: string;
+    district: string;
+    upazila: string;
+    bloodGroup: string;
+    donationDate: string;
+    status: RequestStatus;
+    confirmedById: string | null;
+};
 
 type DonationRequest = {
     id: string;
@@ -30,19 +45,8 @@ type DonationRequest = {
     date: string;
     time: string;
     status: RequestStatus;
-    donorName: string | null;
-    donorEmail: string | null;
+    hasConfirmedDonor: boolean;
 };
-
-const INITIAL_REQUESTS: DonationRequest[] = [
-    { id: "req-1", recipient: "Tariqul Hasan", hospital: "Square Hospital", district: "Dhaka", upazila: "Dhanmondi", bloodGroup: "A+", date: "Dec 23, 2026", time: "10:30 AM", status: "inprogress", donorName: "Dr. Farhana Kabir", donorEmail: "farhana@dropbuddy.org" },
-    { id: "req-2", recipient: "Mehedi Hasan", hospital: "Chattogram Medical College", district: "Chattogram", upazila: "Panchlaish", bloodGroup: "O+", date: "Dec 24, 2026", time: "02:00 PM", status: "pending", donorName: null, donorEmail: null },
-    { id: "req-3", recipient: "Nusrat Jahan", hospital: "Evercare Hospital", district: "Dhaka", upazila: "Bashundhara", bloodGroup: "AB+", date: "Dec 25, 2026", time: "11:15 AM", status: "inprogress", donorName: "Rafiqul Islam", donorEmail: "rafiqul@dropbuddy.org" },
-    { id: "req-4", recipient: "Salma Akter", hospital: "Sylhet MAG Osmani Medical", district: "Sylhet", upazila: "Zindabazar", bloodGroup: "B+", date: "Dec 19, 2026", time: "09:00 AM", status: "done", donorName: "Imran Chowdhury", donorEmail: "imran.c@dropbuddy.org" },
-    { id: "req-5", recipient: "Kamrul Islam", hospital: "Rajshahi Medical College", district: "Rajshahi", upazila: "Boalia", bloodGroup: "O-", date: "Dec 26, 2026", time: "04:00 PM", status: "pending", donorName: null, donorEmail: null },
-    { id: "req-6", recipient: "Sadia Afrin", hospital: "Khulna City Medical", district: "Khulna", upazila: "Sonadanga", bloodGroup: "A-", date: "Dec 15, 2026", time: "01:30 PM", status: "done", donorName: "Tanvir Ahmed", donorEmail: "tanvir@dropbuddy.org" },
-    { id: "req-7", recipient: "Mahmudul Haque", hospital: "Sher-e-Bangla Medical", district: "Barishal", upazila: "Kotwali", bloodGroup: "B-", date: "Dec 12, 2026", time: "08:45 AM", status: "canceled", donorName: null, donorEmail: null },
-];
 
 const FILTERS = [
     { key: "all", label: "All" },
@@ -54,42 +58,115 @@ const FILTERS = [
 
 const PAGE_SIZE = 5;
 
+function mapRequest(item: BackendDonationRequest): DonationRequest {
+    const formatted = formatDateTime(item.donationDate);
+    const [datePart = formatted, timePart = ""] = formatted.split(" • ");
+    return {
+        id: item._id,
+        recipient: item.recipientName,
+        hospital: item.hospital,
+        district: item.district,
+        upazila: item.upazila,
+        bloodGroup: item.bloodGroup,
+        date: datePart,
+        time: timePart,
+        status: item.status,
+        hasConfirmedDonor: Boolean(item.confirmedById),
+    };
+}
+
 export function MyDonationRequests() {
-    const [requests, setRequests] = useState<DonationRequest[]>(INITIAL_REQUESTS);
+    const [requests, setRequests] = useState<DonationRequest[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [refreshKey, setRefreshKey] = useState(0);
+    const [busyId, setBusyId] = useState<string | null>(null);
     const [activeFilter, setActiveFilter] = useState("all");
     const [currentPage, setCurrentPage] = useState(1);
     const [deleteTarget, setDeleteTarget] = useState<DonationRequest | null>(null);
+
+    useEffect(() => {
+        let cancelled = false;
+        apiRequestPaginated<BackendDonationRequest>("/api/v1/requests/mine?page=1&limit=100")
+            .then(({ data }) => {
+                if (cancelled) return;
+                setRequests(data.map(mapRequest));
+                setError(null);
+            })
+            .catch((err) => {
+                if (cancelled) return;
+                const message = err instanceof Error ? err.message : "Could not load your donation requests.";
+                setRequests([]);
+                setError(message);
+                toast.error(message);
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [refreshKey]);
 
     const filtered = activeFilter === "all" ? requests : requests.filter((request) => request.status === activeFilter);
     const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
     const page = Math.min(currentPage, totalPages);
     const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+    function reload() {
+        setLoading(true);
+        setError(null);
+        setRefreshKey((k) => k + 1);
+    }
+
     // The reference closes the delete dialog with Escape.
     useEffect(() => {
         if (!deleteTarget) return;
         function onKeyDown(event: KeyboardEvent) {
-            if (event.key === "Escape") setDeleteTarget(null);
+            if (event.key === "Escape" && !busyId) setDeleteTarget(null);
         }
         document.addEventListener("keydown", onKeyDown);
         return () => document.removeEventListener("keydown", onKeyDown);
-    }, [deleteTarget]);
+    }, [deleteTarget, busyId]);
 
     function chooseFilter(key: string) {
         setActiveFilter(key);
         setCurrentPage(1);
     }
 
-    function markStatus(id: string, status: RequestStatus) {
-        setRequests((list) => list.map((request) => (request.id === id ? { ...request, status } : request)));
-        toast.success(status === "done" ? "Request marked as done" : "Request canceled");
+    async function cancelRequest(id: string) {
+        if (busyId) return;
+        setBusyId(id);
+        try {
+            await apiRequest(`/api/v1/requests/${encodeURIComponent(id)}/status`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ status: "canceled" }),
+            });
+            toast.success("Request canceled");
+            reload();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Could not cancel request.");
+        } finally {
+            setBusyId(null);
+        }
     }
 
-    function confirmDelete() {
-        if (!deleteTarget) return;
-        setRequests((list) => list.filter((request) => request.id !== deleteTarget.id));
-        setDeleteTarget(null);
-        toast.success("Request deleted");
+    async function confirmDelete() {
+        if (!deleteTarget || busyId) return;
+        setBusyId(deleteTarget.id);
+        try {
+            await apiRequest(`/api/v1/requests/${encodeURIComponent(deleteTarget.id)}`, {
+                method: "DELETE",
+            });
+            setDeleteTarget(null);
+            toast.success("Request deleted");
+            reload();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Could not delete request.");
+        } finally {
+            setBusyId(null);
+        }
     }
 
     function countFor(key: string) {
@@ -99,26 +176,32 @@ export function MyDonationRequests() {
 
     function actionsFor(request: DonationRequest) {
         const items: ActionItem[] = [];
-        if (request.status === "inprogress") {
-            items.push(
-                { label: "Done", icon: Check, onClick: () => markStatus(request.id, "done") },
-                { label: "Cancel", icon: X, destructive: true, onClick: () => markStatus(request.id, "canceled") },
-            );
+        // Backend rule (BR-10 / AP-08): owners may cancel only while `pending`;
+        // marking a request `done` is volunteer/admin only.
+        if (request.status === "pending") {
+            items.push({
+                label: "Cancel",
+                icon: X,
+                destructive: true,
+                onClick: () => cancelRequest(request.id),
+            });
         }
         items.push(
             { label: "View", icon: Eye, href: `/donation-requests/${request.id}` },
-            { label: "Edit", icon: Pencil, href: `#edit-${request.id}` },
             { label: "Delete", icon: Trash2, destructive: true, onClick: () => setDeleteTarget(request) },
         );
         return <ActionsMenu label={`Actions for ${request.recipient}`} items={items} />;
     }
 
-    const summary =
-        requests.length === 0
-            ? "0 requests"
-            : filtered.length === 0
-                ? "0 matching requests"
-                : `Showing ${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + visible.length} of ${filtered.length} requests`;
+    const summary = loading
+        ? "Loading..."
+        : error
+            ? "Unavailable"
+            : requests.length === 0
+                ? "0 requests"
+                : filtered.length === 0
+                    ? "0 matching requests"
+                    : `Showing ${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + visible.length} of ${filtered.length} requests`;
 
     return (
         <>
@@ -167,7 +250,30 @@ export function MyDonationRequests() {
 
             {/* Requests List */}
             <section aria-label="Donation requests list" className="flex flex-col gap-4 min-w-0">
-                {requests.length === 0 ? (
+                {loading ? (
+                    <div role="status" aria-live="polite" className="bg-surface-container-lowest border border-outline-variant rounded-lg p-10 flex flex-col items-center justify-center text-center gap-3 text-on-surface-variant">
+                        <Loader2 className="w-5 h-5 animate-spin text-primary" aria-hidden="true" />
+                        <p className="font-body text-body-md">Loading your donation requests...</p>
+                    </div>
+                ) : error ? (
+                    <div role="alert" className="bg-surface-container-lowest border border-outline-variant rounded-lg p-10 flex flex-col items-center justify-center text-center gap-3">
+                        <div className="w-12 h-12 rounded-full bg-error-container text-on-error-container flex items-center justify-center">
+                            <AlertCircle className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <h2 className="font-title text-title-md text-on-surface">Could not load requests</h2>
+                            <p className="font-body text-body-md text-on-surface-variant max-w-sm text-pretty">{error}</p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={reload}
+                            className="min-h-[40px] px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg inline-flex items-center gap-2 transition-colors duration-state-change ease-state-change"
+                        >
+                            <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span>Retry</span>
+                        </button>
+                    </div>
+                ) : requests.length === 0 ? (
                     /* Empty State (user has 0 requests total) */
                     <div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-10 flex flex-col items-center justify-center text-center gap-3">
                         <div className="w-12 h-12 rounded-full bg-primary-tint text-primary flex items-center justify-center">
@@ -222,7 +328,7 @@ export function MyDonationRequests() {
                                 </thead>
                                 <tbody className="divide-y divide-outline-variant">
                                     {visible.map((request) => {
-                                        const showDonor = (request.status === "inprogress" || request.status === "done") && request.donorName;
+                                        const showDonor = (request.status === "inprogress" || request.status === "done") && request.hasConfirmedDonor;
                                         return (
                                             <tr key={request.id} className="hover:bg-surface-container-low transition-colors duration-state-change ease-state-change">
                                                 <td className="px-5 py-4 align-middle">
@@ -246,10 +352,7 @@ export function MyDonationRequests() {
                                                 <td className="px-4 py-4 align-middle"><StatusBadge status={request.status} /></td>
                                                 <td className="px-4 py-4 align-middle">
                                                     {showDonor ? (
-                                                        <div className="flex flex-col">
-                                                            <span className="font-title text-body-md text-on-surface">{request.donorName}</span>
-                                                            <span className="font-body text-label-sm text-on-surface-variant">{request.donorEmail}</span>
-                                                        </div>
+                                                        <span className="font-body text-body-md text-on-surface">Assigned</span>
                                                     ) : (
                                                         <span className="font-body text-body-md text-on-surface-variant">—</span>
                                                     )}
@@ -267,7 +370,7 @@ export function MyDonationRequests() {
                         {/* Mobile & Tablet Stacked Cards (below xl) */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 xl:hidden">
                             {visible.map((request) => {
-                                const showDonor = (request.status === "inprogress" || request.status === "done") && request.donorName;
+                                const showDonor = (request.status === "inprogress" || request.status === "done") && request.hasConfirmedDonor;
                                 return (
                                     <article key={request.id} className="bg-surface-container-lowest border border-outline-variant rounded-lg p-5 flex flex-col gap-4 justify-between">
                                         <div className="flex flex-col gap-3">
@@ -291,7 +394,7 @@ export function MyDonationRequests() {
                                             {showDonor && (
                                                 <div className="p-2.5 rounded bg-surface-container-low border border-outline-variant flex flex-col gap-0.5">
                                                     <span className="font-label text-label-sm text-on-surface-variant">Assigned Donor</span>
-                                                    <span className="font-title text-body-md text-on-surface">{request.donorName} ({request.donorEmail})</span>
+                                                    <span className="font-title text-body-md text-on-surface">Donor confirmed</span>
                                                 </div>
                                             )}
                                         </div>
@@ -364,17 +467,22 @@ export function MyDonationRequests() {
                         <div className="flex items-center justify-end gap-3">
                             <button
                                 type="button"
+                                disabled={Boolean(busyId)}
                                 onClick={() => setDeleteTarget(null)}
-                                className="min-h-[40px] px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change"
+                                className="min-h-[40px] px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change disabled:opacity-60"
                             >
                                 Cancel
                             </button>
                             <button
                                 type="button"
+                                disabled={Boolean(busyId)}
                                 onClick={confirmDelete}
-                                className="min-h-[40px] px-4 py-2 rounded bg-error hover:bg-primary text-on-error font-label text-label-lg transition-colors duration-state-change ease-state-change"
+                                className="min-h-[40px] px-4 py-2 rounded bg-error hover:bg-primary text-on-error font-label text-label-lg inline-flex items-center gap-2 transition-colors duration-state-change ease-state-change disabled:opacity-60"
                             >
-                                Delete Request
+                                {busyId === deleteTarget.id && (
+                                    <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                                )}
+                                <span>{busyId === deleteTarget.id ? "Deleting..." : "Delete Request"}</span>
                             </button>
                         </div>
                     </div>

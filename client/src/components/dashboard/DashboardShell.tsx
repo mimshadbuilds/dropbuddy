@@ -299,7 +299,19 @@ function DashboardSidebar({ user, onAskAssistant }: { user: ShellUser; onAskAssi
                 <SidebarGroup>
                     <SidebarGroupLabel>Workspace</SidebarGroupLabel>
                     <SidebarGroupContent>
-                        {navLinks(isAdmin ? ADMIN_WORKSPACE_LINKS : isVolunteer ? VOLUNTEER_WORKSPACE_LINKS : WORKSPACE_LINKS)}
+                        {isAdmin ? (
+                            navLinks(ADMIN_WORKSPACE_LINKS)
+                        ) : isVolunteer ? (
+                            navLinks(VOLUNTEER_WORKSPACE_LINKS)
+                        ) : user.role === "donor" ? (
+                            navLinks(WORKSPACE_LINKS)
+                        ) : (
+                            <p className="px-3 py-2 font-body text-label-sm text-on-surface-variant group-data-[collapsible=icon]:hidden">
+                                {user.loading
+                                    ? "Loading workspace..."
+                                    : "Navigation unavailable"}
+                            </p>
+                        )}
                     </SidebarGroupContent>
                 </SidebarGroup>
 
