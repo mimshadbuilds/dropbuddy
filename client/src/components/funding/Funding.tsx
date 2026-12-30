@@ -184,7 +184,7 @@ export function Funding() {
                 <div className="flex flex-col gap-1 min-w-0">
                     <h1 className="font-headline text-headline-lg text-on-surface text-balance">Funding &amp; Contributions</h1>
                     <p className="font-body text-body-md text-on-surface-variant text-pretty">
-                        Support urgent blood transport, cold-chain kits, and donor outreach through verified SSLCommerz contributions.
+                        Support urgent blood transport, cold-chain kits, and donor outreach through verified contributions.
                     </p>
                 </div>
 
@@ -265,7 +265,7 @@ export function Funding() {
                         </div>
                     </div>
                     <div className="flex items-center justify-between gap-2 pt-3 border-t border-outline-variant">
-                        <span className="font-body text-label-sm text-on-surface-variant truncate">Processed via SSLCommerz</span>
+                        <span className="font-body text-label-sm text-on-surface-variant truncate">Processed via Secure Checkout</span>
                         <button type="button" onClick={openModal} className="font-label text-label-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus:ring-primary rounded-sm">
                             Contribute again
                         </button>
@@ -437,8 +437,8 @@ export function Funding() {
                                     <CreditCard className="w-5 h-5" aria-hidden="true" />
                                 </div>
                                 <div className="flex flex-col gap-0.5">
-                                    <h3 id="give-fund-modal-title" className="font-title text-title-lg text-on-surface">Give Fund via SSLCommerz</h3>
-                                    <p className="font-body text-body-md text-on-surface-variant">Choose an amount to continue to the SSLCommerz checkout.</p>
+                                    <h3 id="give-fund-modal-title" className="font-title text-title-lg text-on-surface">Give Fund</h3>
+                                    <p className="font-body text-body-md text-on-surface-variant">Choose an amount to continue to Secure Checkout.</p>
                                 </div>
                             </div>
                             <button
@@ -507,11 +507,11 @@ export function Funding() {
                                 <div className="flex items-center gap-2.5 min-w-0">
                                     <Lock className="w-4 h-4 text-secondary shrink-0" aria-hidden="true" />
                                     <div className="min-w-0">
-                                        <p className="font-title text-label-lg text-on-surface">SSLCommerz Checkout</p>
+                                        <p className="font-title text-label-lg text-on-surface">Secure Checkout</p>
                                         <p className="font-body text-label-sm text-on-surface-variant">Card, Apple Pay, or Google Pay • Encrypted</p>
                                     </div>
                                 </div>
-                                <span className="px-2.5 py-1 rounded-full bg-surface-container-lowest border border-outline-variant font-mono text-mono-md text-on-surface shrink-0">SSLCommerz</span>
+                                <span className="px-2.5 py-1 rounded-full bg-surface-container-lowest border border-outline-variant font-mono text-mono-md text-on-surface shrink-0">Secure</span>
                             </div>
 
                             <div className="flex items-center justify-end gap-3 pt-1">
@@ -527,7 +527,7 @@ export function Funding() {
                                     disabled={submitting}
                                     className="min-h-10 px-5 py-2 rounded bg-primary hover:bg-primary-container text-on-primary font-label text-label-lg inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus:ring-primary disabled:opacity-60"
                                 >
-                                    <span>Continue to SSLCommerz Checkout</span>
+                                    <span>Continue to Checkout</span>
                                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
                                 </button>
                             </div>

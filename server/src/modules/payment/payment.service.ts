@@ -704,7 +704,24 @@ export const initContribution = async (
     }).sort({ createdAt: -1 });
 
     if (inFlight) {
-        const state = await reconcileByGateway(inFlight, provider ?? sslcommerzProvider);
+        let state: ReconcileOutcome;
+        try {
+            state = await reconcileByGateway(inFlight, provider ?? sslcommerzProvider);
+        } catch (error) {
+            // Historical record belongs to a different gateway whose
+            // credentials are currently unavailable (e.g. an old SSLCommerz
+            // record while Stripe is active). Never auto-cancel it and never
+            // allow a duplicate charge; return a 409 conflict instead of a
+            // misleading 502 gateway-configuration error.
+            if (isGatewayError(error) && inFlight.gateway !== gateway) {
+                throw new AppError(
+                    409,
+                    "An earlier contribution on a currently unavailable payment gateway is still pending reconciliation",
+                    ERROR_CODES.DUPLICATE_RESOURCE,
+                );
+            }
+            throw error;
+        }
         if (state.outcome === "blocked") {
             // F2: only a demonstrably safe terminal outcome may start a new
             // initiation — in-flight sessions and rejected validations block.

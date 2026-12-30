@@ -18,7 +18,7 @@ export function PaymentPending({
 
     return (
         <div className="min-h-screen flex flex-col bg-surface text-on-surface font-body antialiased">
-            <PaymentHeader icon={Lock} label="SSLCommerz Verification" tone="warning" />
+            <PaymentHeader icon={Lock} label="Payment Verification" tone="warning" />
 
             {/* Centered Payment Pending Status Card */}
             <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
@@ -47,7 +47,7 @@ export function PaymentPending({
                             </h1>
 
                             <p className="font-body text-body-md text-on-surface-variant max-w-md text-pretty">
-                                We are currently verifying your contribution with SSLCommerz. This usually takes a few moments while
+                                We are currently verifying your contribution with the payment gateway. This usually takes a few moments while
                                 your bank confirms the authorization.
                             </p>
                         </div>
@@ -102,7 +102,7 @@ export function PaymentPending({
                         aria-live="polite"
                         className={`${checked ? "" : "hidden"} text-center font-body text-label-sm text-on-surface-variant`}
                     >
-                        Still awaiting confirmation from SSLCommerz. Use Refresh Status to check again.
+                        Still awaiting confirmation from the payment gateway. Use Refresh Status to check again.
                     </p>
 
                     {/* Navigation Actions */}

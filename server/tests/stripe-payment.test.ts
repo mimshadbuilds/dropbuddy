@@ -432,4 +432,56 @@ describe("Stripe payment integration", () => {
         expect(store.length).toBe(1);
         expect(store[0].status).toBe("initiated");
     });
+
+    it("blocks with 409 conflict and preserves an in-flight historical SSLCommerz record when SSLCommerz is unconfigured", async () => {
+        const historical = addRecord({
+            gateway: "sslcommerz",
+            status: "initiated",
+            stripeSessionId: null,
+        });
+
+        try {
+            await initContribution(initInput);
+            throw new Error("init should have been blocked by historical in-flight record");
+        } catch (error) {
+            expect(error).toBeInstanceOf(AppError);
+            expect((error as AppError).statusCode).toBe(409);
+            expect((error as AppError).code).toBe(ERROR_CODES.DUPLICATE_RESOURCE);
+        }
+
+        expect(stripeSessionCreateCount).toBe(0);
+        expect(store.length).toBe(1);
+        expect(historical.status).toBe("initiated");
+    });
+
+    it("still reconciles an in-flight historical SSLCommerz record when a valid SSLCommerz provider is available", async () => {
+        const historical = addRecord({
+            gateway: "sslcommerz",
+            status: "initiated",
+            stripeSessionId: null,
+        });
+
+        const sslProvider = {
+            initSession: async () => {
+                throw new Error("initSession should not be called on sslProvider when Stripe is active");
+            },
+            validateByValId: async () => {
+                throw new Error("validateByValId not expected");
+            },
+            queryByTranId: async () => ({ found: false }),
+        };
+
+        createSession = async (params: any) =>
+            makeSession(params.client_reference_id, {
+                id: "cs_test_AFTER_SSL",
+                url: "https://checkout.stripe.com/c/pay/cs_test_AFTER_SSL",
+            });
+
+        const verified = await verifyPayment(historical.tranId, USER_ID, sslProvider);
+        expect(verified.status).toBe("canceled");
+        expect(historical.status).toBe("canceled");
+
+        const result = await initContribution(initInput);
+        expect(result.gatewayUrl).toBe("https://checkout.stripe.com/c/pay/cs_test_AFTER_SSL");
+    });
 });

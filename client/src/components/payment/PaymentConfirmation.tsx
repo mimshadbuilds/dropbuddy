@@ -30,7 +30,7 @@ export function PaymentConfirmation() {
                             Confirm Your Funding
                         </h1>
                         <p className="font-body text-body-md text-on-surface-variant text-pretty">
-                            Choose an amount on the funding page to start a secure SSLCommerz contribution.
+                            Choose an amount on the funding page to start a secure contribution.
                         </p>
                     </div>
 
@@ -67,7 +67,7 @@ export function PaymentConfirmation() {
                             </div>
                             <div className="flex flex-col gap-0.5">
                                 <dt className="font-label text-label-sm text-on-surface-variant">Payment Gateway</dt>
-                                <dd className="font-body text-body-md text-on-surface">SSLCommerz</dd>
+                                <dd className="font-body text-body-md text-on-surface">Secure Checkout</dd>
                             </div>
                         </dl>
                     </div>
@@ -80,10 +80,10 @@ export function PaymentConfirmation() {
                     >
                         <ShieldCheck className="w-5 h-5 text-secondary shrink-0 mt-0.5" aria-hidden="true" />
                         <div className="flex flex-col gap-1">
-                            <p className="font-title text-label-lg text-on-surface">Proceeding to SSLCommerz Checkout</p>
+                            <p className="font-title text-label-lg text-on-surface">Proceeding to Secure Checkout</p>
                             <p className="font-body text-body-md text-on-surface-variant text-pretty">
                                 Choosing an amount on the funding page will create a contribution record and redirect you to
-                                SSLCommerz&rsquo;s secure checkout page. DropBuddy does not store card details.
+                                the payment gateway&rsquo;s secure checkout page. DropBuddy does not store card details.
                             </p>
                         </div>
                     </div>
