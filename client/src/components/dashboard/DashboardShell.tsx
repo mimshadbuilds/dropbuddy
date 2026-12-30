@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -17,6 +17,8 @@ import {
     Users,
     Wallet,
 } from "lucide-react";
+import { useSession } from "@/app/lib/auth-client";
+import { apiRequest } from "@/lib/api";
 import {
     Sidebar,
     SidebarContent,
@@ -93,12 +95,75 @@ function crumbLabel(pathname: string) {
 // The reference marks the active nav item with bg-primary-tint / text-primary.
 const ACTIVE_CLASS = "data-active:bg-primary-tint! data-active:text-primary!";
 
+type PublicUser = {
+    name: string;
+    email: string;
+    role: string;
+    bloodGroup: string | null;
+    district: string | null;
+    upazila: string | null;
+};
+
+type ShellUser = {
+    loading: boolean;
+    name: string;
+    email: string;
+    role: string | null;
+    bloodGroup: string | null;
+};
+
+function getInitials(name: string) {
+    const parts = name.trim().split(/\s+/);
+    if (!parts[0]) return "U";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function formatRole(role: string) {
+    return role.charAt(0).toUpperCase() + role.slice(1);
+}
+
 type DashboardShellProps = {
     children: ReactNode;
 };
 
 export function DashboardShell({ children }: DashboardShellProps) {
     const [chatOpen, setChatOpen] = useState(false);
+    const { data: session, isPending } = useSession();
+    const sessionUserId = session?.user?.id ?? null;
+    const [profileState, setProfileState] = useState<{
+        userId: string;
+        profile: PublicUser | null;
+    } | null>(null);
+
+    useEffect(() => {
+        if (!sessionUserId) return;
+        let cancelled = false;
+        apiRequest<PublicUser>("/api/v1/auth/me")
+            .then((data) => {
+                if (!cancelled) {
+                    setProfileState({ userId: sessionUserId, profile: data });
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setProfileState({ userId: sessionUserId, profile: null });
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [sessionUserId]);
+
+    const profileLoaded = sessionUserId !== null && profileState?.userId === sessionUserId;
+    const profile = profileLoaded ? profileState.profile : null;
+    const user: ShellUser = {
+        loading: isPending || (sessionUserId !== null && !profileLoaded),
+        name: profile?.name ?? session?.user?.name ?? "",
+        email: profile?.email ?? session?.user?.email ?? "",
+        role: profile?.role ? profile.role.toLowerCase() : null,
+        bloodGroup: profile?.bloodGroup ? profile.bloodGroup.toUpperCase() : null,
+    };
 
     function askAssistant() {
         setChatOpen(true);
@@ -107,9 +172,9 @@ export function DashboardShell({ children }: DashboardShellProps) {
     return (
         <TooltipProvider>
             <SidebarProvider>
-                <DashboardSidebar onAskAssistant={askAssistant} />
+                <DashboardSidebar user={user} onAskAssistant={askAssistant} />
                 <SidebarInset>
-                    <DashboardHeader />
+                    <DashboardHeader user={user} />
                     <div className="flex-1 min-w-0 p-4 sm:p-8 flex flex-col gap-6 max-w-6xl w-full mx-auto">
                         {children}
                     </div>
@@ -120,14 +185,22 @@ export function DashboardShell({ children }: DashboardShellProps) {
     );
 }
 
-function DashboardSidebar({ onAskAssistant }: { onAskAssistant: () => void }) {
+function DashboardSidebar({ user, onAskAssistant }: { user: ShellUser; onAskAssistant: () => void }) {
     const pathname = usePathname();
     const { setOpenMobile } = useSidebar();
 
-    // Static-clone stage: suite flavor follows the route until auth wiring
-    // delivers the role from the session (docs/frontend-architecture.md §5.1).
-    const isVolunteer = pathname.startsWith("/dashboard/volunteer");
-    const isAdmin = pathname.startsWith("/dashboard/admin");
+    const isVolunteer = user.role === "volunteer";
+    const isAdmin = user.role === "admin";
+    const suiteLabel = isAdmin
+        ? "Admin Suite"
+        : isVolunteer
+          ? "Volunteer Suite"
+          : user.role === "donor"
+            ? "Donor Suite"
+            : "Dashboard";
+    const displayName = user.loading ? "Loading..." : user.name || "Account";
+    const initials = user.loading ? "—" : getInitials(user.name);
+    const roleText = user.loading ? "Loading" : user.role ? formatRole(user.role) : "Member";
 
     function closeMobile() {
         setOpenMobile(false);
@@ -180,7 +253,7 @@ function DashboardSidebar({ onAskAssistant }: { onAskAssistant: () => void }) {
                                     <span className="text-on-surface-variant">buddy</span>
                                 </span>
                                 <span className="truncate font-body text-label-sm text-on-surface-variant">
-                                    {isAdmin ? "Admin Suite" : isVolunteer ? "Volunteer Suite" : "Donor Suite"}
+                                    {suiteLabel}
                                 </span>
                             </div>
                         </SidebarMenuButton>
@@ -195,23 +268,27 @@ function DashboardSidebar({ onAskAssistant }: { onAskAssistant: () => void }) {
                                     isVolunteer ? "bg-tertiary-container text-on-tertiary-container" : "bg-primary-container text-on-primary"
                                 }`}
                             >
-                                {isAdmin ? "TA" : isVolunteer ? "RI" : "NR"}
+                                {initials}
                             </div>
                             <span
                                 className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-success border-2 border-surface-container-lowest"
-                                title={isAdmin ? "Active admin" : isVolunteer ? "Active volunteer" : "Active donor"}
+                                title={user.role ? `Active ${user.role}` : "Signed in"}
                             />
                         </div>
                         <div className="min-w-0 flex-1">
                             <p className="font-title text-body-md text-on-surface truncate">
-                                {isAdmin ? "Tariq Ahmed" : isVolunteer ? "Rafiqul Islam" : "Nadia Rahman"}
+                                {displayName}
                             </p>
                             <div className="flex items-center gap-1.5 mt-0.5">
                                 <span className={`font-label text-label-sm ${isVolunteer ? "text-tertiary" : "text-primary"}`}>
-                                    {isAdmin ? "Admin" : isVolunteer ? "Volunteer" : "Donor"}
+                                    {roleText}
                                 </span>
-                                <span className="text-outline" aria-hidden="true">•</span>
-                                <span className="font-mono text-mono-md text-on-surface-variant">{isVolunteer || isAdmin ? "AB+" : "O+"}</span>
+                                {!user.loading && user.bloodGroup && (
+                                    <>
+                                        <span className="text-outline" aria-hidden="true">•</span>
+                                        <span className="font-mono text-mono-md text-on-surface-variant">{user.bloodGroup}</span>
+                                    </>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -270,10 +347,19 @@ function DashboardSidebar({ onAskAssistant }: { onAskAssistant: () => void }) {
     );
 }
 
-function DashboardHeader() {
+function DashboardHeader({ user }: { user: ShellUser }) {
     const pathname = usePathname();
-    const isVolunteer = pathname.startsWith("/dashboard/volunteer");
-    const isAdmin = pathname.startsWith("/dashboard/admin");
+    const isVolunteer = user.role === "volunteer";
+    const initials = user.loading ? "—" : getInitials(user.name);
+    const avatarTitle = user.loading
+        ? "Loading account..."
+        : [
+              user.name || "Account",
+              user.role ? formatRole(user.role) : null,
+              user.bloodGroup,
+          ]
+              .filter(Boolean)
+              .join(" · ");
 
     return (
         <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 bg-surface-container-lowest border-b border-outline-variant flex items-center justify-between gap-4 shrink-0">
@@ -316,21 +402,23 @@ function DashboardHeader() {
                     <Bell className="w-4 h-4" aria-hidden="true" />
                 </button>
 
-                <span
-                    className={`px-2.5 py-1 rounded-full font-label text-label-sm uppercase tracking-wide ${
-                        isVolunteer ? "bg-tertiary-container text-on-tertiary-container" : "bg-primary-tint text-primary"
-                    }`}
-                >
-                    {isAdmin ? "Admin" : isVolunteer ? "Volunteer" : "Donor"}
-                </span>
+                {!user.loading && user.role && (
+                    <span
+                        className={`px-2.5 py-1 rounded-full font-label text-label-sm uppercase tracking-wide ${
+                            isVolunteer ? "bg-tertiary-container text-on-tertiary-container" : "bg-primary-tint text-primary"
+                        }`}
+                    >
+                        {formatRole(user.role)}
+                    </span>
+                )}
 
                 <div
                     className={`w-8 h-8 rounded-full flex items-center justify-center font-title text-label-sm shrink-0 ${
                         isVolunteer ? "bg-tertiary-container text-on-tertiary-container" : "bg-primary-container text-on-primary"
                     }`}
-                    title={isAdmin ? "Tariq Ahmed (Admin)" : isVolunteer ? "Rafiqul Islam (Volunteer)" : "Nadia Rahman (O+)"}
+                    title={avatarTitle}
                 >
-                    {isAdmin ? "TA" : isVolunteer ? "RI" : "NR"}
+                    {initials}
                 </div>
             </div>
         </header>
