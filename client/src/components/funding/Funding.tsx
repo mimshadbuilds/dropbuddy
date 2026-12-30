@@ -16,7 +16,7 @@ import {
     X,
 } from "lucide-react";
 import { useSession } from "../../app/lib/auth-client";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, apiRequestPaginated, type Pagination } from "@/lib/api";
 import { formatBDT, formatDateTime } from "@/lib/format";
 
 // Payment summary as returned by GET /api/v1/payments/me and
@@ -43,12 +43,22 @@ type FundingRecord = {
     status: string;
 };
 
-// Static sample for the platform total: no totals endpoint exists yet
+// Static samples: no platform totals endpoint exists yet
 // (backend is source of truth — no frontend-only platform totals).
 const SAMPLE_TOTAL = 12480;
+const SAMPLE_EMERGENCY = 8920;
 const PRESET_AMOUNTS = [10, 25, 50, 100];
 const PURPOSES = ["Emergency Logistics", "Hospital Kit Support", "Donor Outreach", "General Fund"];
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 100; // backend pagination max limit
+
+const EMPTY_PAGINATION: Pagination = { page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 };
+
+type HistoryState = {
+    key: string | null;
+    status: "ready" | "error";
+    records: FundingRecord[];
+    pagination: Pagination;
+};
 
 const presetInactive =
     "min-h-10 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low font-title text-body-md text-on-surface tabular-nums";
@@ -59,8 +69,14 @@ export function Funding() {
     const { data: session } = useSession();
     const user = session?.user;
 
-    const [records, setRecords] = useState<FundingRecord[]>([]);
+    const [history, setHistory] = useState<HistoryState>({
+        key: null,
+        status: "ready",
+        records: [],
+        pagination: EMPTY_PAGINATION,
+    });
     const [page, setPage] = useState(1);
+    const [retry, setRetry] = useState(0);
     const [raised] = useState(SAMPLE_TOTAL);
     const [banner, setBanner] = useState("");
     const [modalOpen, setModalOpen] = useState(false);
@@ -69,13 +85,22 @@ export function Funding() {
     const [purpose, setPurpose] = useState(PURPOSES[0]);
     const [submitting, setSubmitting] = useState(false);
 
-    // Own payment history (real data). Guests are view-only: no fetch, no records.
+    const key = user ? `${user.id}:${page}:${retry}` : null;
+    const historyStatus = key === null ? "guest" : history.key === key ? history.status : "loading";
+    const records = history.key === key ? history.records : [];
+    const pagination = history.key === key ? history.pagination : EMPTY_PAGINATION;
+
+    // Backend-paginated own history. Guests are view-only: no fetch, no records.
     useEffect(() => {
-        if (!user) return;
-        apiRequest<PaymentSummary[]>("/api/v1/payments/me")
-            .then((list) => {
-                setRecords(
-                    list.map((p) => ({
+        if (!key || !user) return;
+        let cancelled = false;
+        apiRequestPaginated<PaymentSummary>(`/api/v1/payments/me?page=${page}&limit=${PAGE_SIZE}`)
+            .then(({ data, pagination: info }) => {
+                if (cancelled) return;
+                setHistory({
+                    key,
+                    status: "ready",
+                    records: data.map((p) => ({
                         id: p.id,
                         name: user.name,
                         email: user.email,
@@ -84,20 +109,34 @@ export function Funding() {
                         date: formatDateTime(p.createdAt).split(" • ")[0],
                         status: p.status,
                     })),
-                );
+                    pagination: info,
+                });
             })
-            .catch(() => {
-                // Session expired or API down — keep the static sample view.
+            .catch((error) => {
+                if (cancelled) return;
+                toast.error(error instanceof Error ? error.message : "Could not load payment history.");
+                setHistory((prev) => ({
+                    ...prev,
+                    key,
+                    status: "error",
+                    records: [],
+                    pagination: EMPTY_PAGINATION,
+                }));
             });
-    }, [user]);
+        return () => {
+            cancelled = true;
+        };
+    }, [key, page, user]);
 
-    // Sum of the signed-in user's own contributions (poisha).
-    const yours = records.reduce((sum, r) => sum + r.amount, 0);
+    // Only successful contributions count toward "Your Contributions";
+    // the history table still shows every status.
+    const yours = records
+        .filter((r) => r.status === "success")
+        .reduce((sum, r) => sum + r.amount, 0);
 
-    const totalPages = Math.max(1, Math.ceil(records.length / PAGE_SIZE));
-    const currentPage = Math.min(page, totalPages);
+    const currentPage = pagination.page;
+    const totalPages = pagination.totalPages;
     const startIdx = (currentPage - 1) * PAGE_SIZE;
-    const pageItems = records.slice(startIdx, startIdx + PAGE_SIZE);
 
     function openModal() {
         if (!user) {
@@ -185,7 +224,7 @@ export function Funding() {
                     <div className="flex items-start justify-between gap-3">
                         <div className="flex flex-col gap-1">
                             <p className="font-label text-label-lg text-on-surface-variant">Total Funds Raised</p>
-                            <p className="font-display text-headline-lg text-on-surface tabular-nums">{raised.toLocaleString()}</p>
+                            <p className="font-display text-headline-lg text-on-surface tabular-nums">{raised.toLocaleString()} BDT</p>
                         </div>
                         <div className="w-11 h-11 rounded-md bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
                             <Wallet className="w-5 h-5" aria-hidden="true" />
@@ -193,7 +232,7 @@ export function Funding() {
                     </div>
                     <div className="flex items-center justify-between gap-2 pt-3 border-t border-outline-variant">
                         <span className="font-body text-label-sm text-on-surface-variant truncate">
-                            {records.length} contributions
+                            {pagination.total} contributions in your history
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm whitespace-nowrap shrink-0">Sample preview</span>
                     </div>
@@ -203,7 +242,7 @@ export function Funding() {
                     <div className="flex items-start justify-between gap-3">
                         <div className="flex flex-col gap-1">
                             <p className="font-label text-label-lg text-on-surface-variant">Emergency Logistics</p>
-                            <p className="font-display text-headline-lg text-on-surface tabular-nums">$8,920</p>
+                            <p className="font-display text-headline-lg text-on-surface tabular-nums">{SAMPLE_EMERGENCY.toLocaleString()} BDT</p>
                         </div>
                         <div className="w-11 h-11 rounded-md bg-primary-tint text-primary flex items-center justify-center shrink-0">
                             <Ambulance className="w-5 h-5" aria-hidden="true" />
@@ -211,7 +250,7 @@ export function Funding() {
                     </div>
                     <div className="flex items-center justify-between gap-2 pt-3 border-t border-outline-variant">
                         <span className="font-body text-label-sm text-on-surface-variant truncate">Cold-chain &amp; kits</span>
-                        <span className="font-label text-label-sm text-on-surface-variant tabular-nums whitespace-nowrap shrink-0">71% allocated</span>
+                        <span className="font-label text-label-sm text-on-surface-variant tabular-nums whitespace-nowrap shrink-0">Sample preview · 71% allocated</span>
                     </div>
                 </article>
 
@@ -242,11 +281,40 @@ export function Funding() {
                         <p className="font-body text-body-md text-on-surface-variant">Transparent log of community contributions supporting DropBuddy operations.</p>
                     </div>
                     <p className="font-body text-body-md text-on-surface-variant tabular-nums shrink-0">
-                        Showing {startIdx + 1}–{startIdx + pageItems.length} of {records.length} contributions
+                        {historyStatus === "ready"
+                            ? `Showing ${pagination.total === 0 ? 0 : startIdx + 1}–${startIdx + records.length} of ${pagination.total} contributions`
+                            : historyStatus === "loading"
+                                ? "Loading payment history…"
+                                : historyStatus === "error"
+                                    ? "Payment history unavailable"
+                                    : "Sign in to view your contribution history"}
                     </p>
                 </div>
 
                 <div className="flex flex-col gap-4 min-w-0">
+                    {historyStatus !== "ready" || records.length === 0 ? (
+                        <div
+                            role={historyStatus === "error" ? "alert" : "status"}
+                            className="bg-surface-container-lowest border border-outline-variant rounded-lg px-5 py-8 flex flex-col items-center gap-3 text-center"
+                        >
+                            <p className="font-body text-body-md text-on-surface-variant">
+                                {historyStatus === "loading" && "Loading payment history…"}
+                                {historyStatus === "error" && "Could not load payment history. Please try again."}
+                                {historyStatus === "guest" && "Sign in to view your contribution history."}
+                                {historyStatus === "ready" && "No contributions yet."}
+                            </p>
+                            {historyStatus === "error" && (
+                                <button
+                                    type="button"
+                                    onClick={() => setRetry((value) => value + 1)}
+                                    className="min-h-[40px] px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                >
+                                    Retry
+                                </button>
+                            )}
+                        </div>
+                    ) : (
+                    <>
                     {/* Desktop Table */}
                     <div className="hidden xl:block bg-surface-container-lowest border border-outline-variant rounded-lg overflow-x-auto">
                         <table className="w-full text-left border-collapse">
@@ -260,7 +328,7 @@ export function Funding() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-outline-variant">
-                                {pageItems.map((item) => (
+                                {records.map((item) => (
                                     <tr key={item.id} className="hover:bg-surface-container-low/50 transition-colors duration-state-change ease-state-change">
                                         <td className="px-5 py-4">
                                             <div className="flex items-center gap-3 min-w-0">
@@ -291,7 +359,7 @@ export function Funding() {
 
                     {/* Mobile & Tablet Stacked Cards */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 xl:hidden">
-                        {pageItems.map((item) => (
+                        {records.map((item) => (
                             <article key={item.id} className="bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col justify-between gap-3">
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="flex items-center gap-3 min-w-0">
@@ -311,9 +379,12 @@ export function Funding() {
                             </article>
                         ))}
                     </div>
+                    </>
+                    )}
                 </div>
 
-                {/* Pagination Bar */}
+                {/* Pagination Bar — driven by backend pagination */}
+                {historyStatus === "ready" && pagination.total > 0 && (
                 <nav aria-label="Pagination" className="bg-surface-container-lowest border border-outline-variant rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <p className="font-body text-body-md text-on-surface-variant tabular-nums">Page {currentPage} of {totalPages}</p>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -352,6 +423,7 @@ export function Funding() {
                         </button>
                     </div>
                 </nav>
+                )}
             </section>
 
             {/* Give Fund Modal */}
