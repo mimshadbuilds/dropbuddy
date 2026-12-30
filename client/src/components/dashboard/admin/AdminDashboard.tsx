@@ -147,7 +147,7 @@ function timeAgo(iso: string): string {
 }
 
 function formatBDT(value: number): string {
-    return `$${value.toFixed(2)}`;
+    return `৳${value.toFixed(2)}`;
 }
 
 // --- Monthly activity bucketing (based on createdAt only) ---
