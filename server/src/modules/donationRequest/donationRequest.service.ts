@@ -177,10 +177,9 @@ export const confirm = async (
     }
 
     // Single conditional update: status must be 'pending' and the requester
-    // must not be the caller (AP-08: no self-confirmation). `request.requesterId`
-    // is an ObjectId, so the $ne comparison is type-correct.
+    // must not be the caller (AP-08: no self-confirmation).
     const updated = await DonationRequest.findOneAndUpdate(
-        { _id: request._id, status: "pending", requesterId: { $ne: request.requesterId } },
+        { _id: request._id, status: "pending", requesterId: { $ne: user.id } },
         { $set: { status: "inprogress", confirmedById: user.id, confirmedAt: new Date() } },
         { new: true }
     );
