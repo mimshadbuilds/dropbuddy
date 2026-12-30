@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { Check, CheckCircle2, HeartHandshake, LayoutDashboard, ShieldCheck, Wallet } from "lucide-react";
 import { PaymentHeader } from "./PaymentHeader";
+import type { PaymentSummary } from "./types";
+import { formatBDT, formatDateTime } from "@/lib/format";
 
-export function PaymentSuccess() {
+export function PaymentSuccess({ record }: { record: PaymentSummary }) {
     return (
         <div className="min-h-screen flex flex-col bg-surface text-on-surface font-body antialiased">
             <PaymentHeader icon={ShieldCheck} label="Payment Verified" tone="success" />
@@ -42,11 +44,11 @@ export function PaymentSuccess() {
                         <div className="rounded-md bg-surface-container-low border border-outline-variant p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                             <div className="flex flex-col gap-0.5">
                                 <span className="font-label text-label-sm text-on-surface-variant">Paid Amount</span>
-                                <span className="font-display text-headline-lg text-on-surface tabular-nums">$25.00 USD</span>
+                                <span className="font-display text-headline-lg text-on-surface tabular-nums">{formatBDT(record.amount)}</span>
                             </div>
                             <div className="inline-flex items-center gap-2 self-start sm:self-center px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant">
                                 <HeartHandshake className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                                <span className="font-label text-label-sm text-on-surface">Emergency Logistics</span>
+                                <span className="font-label text-label-sm text-on-surface">Funding Contribution</span>
                             </div>
                         </div>
 
@@ -60,19 +62,19 @@ export function PaymentSuccess() {
                             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                 <div className="flex flex-col gap-0.5">
                                     <dt className="font-label text-label-sm text-on-surface-variant">Transaction Reference</dt>
-                                    <dd className="font-mono text-mono-md text-on-surface break-all">TXN-DB-2026-84910</dd>
+                                    <dd className="font-mono text-mono-md text-on-surface break-all">{record.tranId}</dd>
                                 </div>
                                 <div className="flex flex-col gap-0.5">
                                     <dt className="font-label text-label-sm text-on-surface-variant">Completed At</dt>
-                                    <dd className="font-body text-body-md text-on-surface">Dec 22, 2026 • 04:43 AM</dd>
+                                    <dd className="font-body text-body-md text-on-surface">{formatDateTime(record.updatedAt)}</dd>
                                 </div>
                                 <div className="flex flex-col gap-0.5">
                                     <dt className="font-label text-label-sm text-on-surface-variant">Payment Method</dt>
-                                    <dd className="font-body text-body-md text-on-surface">Stripe • Visa ending in 4242</dd>
+                                    <dd className="font-body text-body-md text-on-surface capitalize">{record.gateway}</dd>
                                 </div>
                                 <div className="flex flex-col gap-0.5">
-                                    <dt className="font-label text-label-sm text-on-surface-variant">Receipt Sent To</dt>
-                                    <dd className="font-body text-body-md text-on-surface truncate">nadia.rahman@dropbuddy.org</dd>
+                                    <dt className="font-label text-label-sm text-on-surface-variant">Status</dt>
+                                    <dd className="font-body text-body-md text-on-surface capitalize">{record.status}</dd>
                                 </div>
                             </dl>
                         </div>

@@ -3,9 +3,16 @@ import Image from "next/image";
 import type { LucideIcon } from "lucide-react";
 
 /**
- * Minimal distraction-free brand header shared by the three payment pages:
+ * Minimal distraction-free brand header shared by the payment result pages:
  * logo on the left, a status pill on the right (tone varies per page).
  */
+const TONE_CLASSES = {
+    neutral: "bg-surface-container-low border-outline-variant text-on-surface-variant",
+    success: "bg-success-container text-on-success-container border-success/20",
+    warning: "bg-warning-container text-on-warning-container border-warning/20",
+    error: "bg-error-container text-on-error-container border-error/20",
+};
+
 export function PaymentHeader({
     icon: Icon,
     label,
@@ -13,7 +20,7 @@ export function PaymentHeader({
 }: {
     icon: LucideIcon;
     label: string;
-    tone?: "neutral" | "success";
+    tone?: keyof typeof TONE_CLASSES;
 }) {
     return (
         <header className="bg-surface-container-lowest border-b border-outline-variant">
@@ -35,14 +42,8 @@ export function PaymentHeader({
                     </span>
                 </Link>
 
-                <div
-                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border ${
-                        tone === "success"
-                            ? "bg-success-container text-on-success-container border-success/20"
-                            : "bg-surface-container-low border-outline-variant text-on-surface-variant"
-                    }`}
-                >
-                    <Icon className={`w-3.5 h-3.5 shrink-0 ${tone === "success" ? "" : "text-secondary"}`} aria-hidden="true" />
+                <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border ${TONE_CLASSES[tone]}`}>
+                    <Icon className={`w-3.5 h-3.5 shrink-0 ${tone === "neutral" ? "text-secondary" : ""}`} aria-hidden="true" />
                     <span className="font-label text-label-sm">{label}</span>
                 </div>
             </div>

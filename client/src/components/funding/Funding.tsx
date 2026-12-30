@@ -1,10 +1,10 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
-    Ambulance,
     ArrowRight,
+    Ambulance,
     Check,
     ChevronLeft,
     ChevronRight,
@@ -15,30 +15,37 @@ import {
     Wallet,
     X,
 } from "lucide-react";
+import { useSession } from "../../app/lib/auth-client";
+import { apiRequest } from "@/lib/api";
+import { formatBDT, formatDateTime } from "@/lib/format";
+
+// Payment summary as returned by GET /api/v1/payments/me and
+// GET /api/v1/payments/verify/:tranId (amount is integer poisha).
+type PaymentSummary = {
+    id: string;
+    userId: string;
+    tranId: string;
+    amount: number;
+    currency: string;
+    gateway: string;
+    status: string;
+    createdAt: string;
+    updatedAt: string;
+};
 
 type FundingRecord = {
     id: string;
-    initials: string;
     name: string;
     email: string;
-    purpose: string;
+    tranId: string;
     amount: number;
     date: string;
-    method: string;
     status: string;
 };
 
-const INITIAL_RECORDS: FundingRecord[] = [
-    { id: "fund-1", initials: "FK", name: "Dr. Farhana Kabir", email: "farhana.kabir@dropbuddy.org", purpose: "Emergency Logistics", amount: 150, date: "Dec 21, 2026", method: "Stripe • •••• 4242", status: "Verified" },
-    { id: "fund-2", initials: "NR", name: "Nadia Rahman", email: "nadia.rahman@dropbuddy.org", purpose: "Hospital Kit Support", amount: 50, date: "Dec 19, 2026", method: "Stripe • •••• 1881", status: "Verified" },
-    { id: "fund-3", initials: "TA", name: "Tariq Ahmed", email: "tariq.ahmed@dropbuddy.org", purpose: "Donor Outreach", amount: 200, date: "Dec 17, 2026", method: "Stripe • •••• 9012", status: "Verified" },
-    { id: "fund-4", initials: "IC", name: "Imran Chowdhury", email: "imran.c@dropbuddy.org", purpose: "Emergency Logistics", amount: 75, date: "Dec 14, 2026", method: "Stripe • •••• 3319", status: "Verified" },
-    { id: "fund-5", initials: "SA", name: "Sadia Afrin", email: "sadia.afrin@dropbuddy.org", purpose: "General Fund", amount: 40, date: "Dec 11, 2026", method: "Stripe • •••• 7740", status: "Verified" },
-    { id: "fund-6", initials: "RI", name: "Rafiqul Islam", email: "rafiqul.islam@dropbuddy.org", purpose: "Hospital Kit Support", amount: 100, date: "Dec 08, 2026", method: "Stripe • •••• 5504", status: "Verified" },
-    { id: "fund-7", initials: "NR", name: "Nadia Rahman", email: "nadia.rahman@dropbuddy.org", purpose: "Emergency Logistics", amount: 75, date: "Dec 03, 2026", method: "Stripe • •••• 1881", status: "Verified" },
-    { id: "fund-8", initials: "NJ", name: "Nusrat Jahan", email: "nusrat.j@dropbuddy.org", purpose: "Donor Outreach", amount: 60, date: "Nov 29, 2026", method: "Stripe • •••• 6120", status: "Verified" },
-];
-
+// Static sample for the platform total: no totals endpoint exists yet
+// (backend is source of truth — no frontend-only platform totals).
+const SAMPLE_TOTAL = 12480;
 const PRESET_AMOUNTS = [10, 25, 50, 100];
 const PURPOSES = ["Emergency Logistics", "Hospital Kit Support", "Donor Outreach", "General Fund"];
 const PAGE_SIZE = 5;
@@ -49,18 +56,43 @@ const presetActive =
     "min-h-10 rounded border border-primary bg-primary-tint font-title text-body-md text-primary tabular-nums";
 
 export function Funding() {
-    const [records, setRecords] = useState<FundingRecord[]>(INITIAL_RECORDS);
+    const { data: session } = useSession();
+    const user = session?.user;
+
+    const [records, setRecords] = useState<FundingRecord[]>([]);
     const [page, setPage] = useState(1);
-    const [raised, setRaised] = useState(12480);
-    const [count, setCount] = useState(186);
-    const [yours, setYours] = useState(125);
-    // The reference shows "N contributions" until the visitor contributes, then "N verified contributions".
-    const [verified, setVerified] = useState(false);
+    const [raised] = useState(SAMPLE_TOTAL);
     const [banner, setBanner] = useState("");
     const [modalOpen, setModalOpen] = useState(false);
     const [amount, setAmount] = useState(25);
     const [preset, setPreset] = useState(25);
     const [purpose, setPurpose] = useState(PURPOSES[0]);
+    const [submitting, setSubmitting] = useState(false);
+
+    // Own payment history (real data). Guests are view-only: no fetch, no records.
+    useEffect(() => {
+        if (!user) return;
+        apiRequest<PaymentSummary[]>("/api/v1/payments/me")
+            .then((list) => {
+                setRecords(
+                    list.map((p) => ({
+                        id: p.id,
+                        name: user.name,
+                        email: user.email,
+                        tranId: p.tranId,
+                        amount: p.amount,
+                        date: formatDateTime(p.createdAt).split(" • ")[0],
+                        status: p.status,
+                    })),
+                );
+            })
+            .catch(() => {
+                // Session expired or API down — keep the static sample view.
+            });
+    }, [user]);
+
+    // Sum of the signed-in user's own contributions (poisha).
+    const yours = records.reduce((sum, r) => sum + r.amount, 0);
 
     const totalPages = Math.max(1, Math.ceil(records.length / PAGE_SIZE));
     const currentPage = Math.min(page, totalPages);
@@ -68,37 +100,42 @@ export function Funding() {
     const pageItems = records.slice(startIdx, startIdx + PAGE_SIZE);
 
     function openModal() {
+        if (!user) {
+            toast.error("Please sign in to contribute.");
+            return;
+        }
         setModalOpen(true);
     }
 
     function submitFund(event: FormEvent) {
         event.preventDefault();
-        const amt = Math.max(1, amount || 25);
+        const poisha = Math.round((amount || 25) * 100);
+        if (!Number.isInteger(poisha) || poisha < 1) {
+            toast.error("Please choose a valid amount (minimum 1 BDT).");
+            return;
+        }
 
-        setRaised((value) => value + amt);
-        setCount((value) => value + 1);
-        setYours((value) => value + amt);
-        setVerified(true);
-        setRecords((list) => [
-            {
-                id: `fund-${Date.now()}`,
-                initials: "NR",
-                name: "Nadia Rahman",
-                email: "nadia.rahman@dropbuddy.org",
-                purpose,
-                amount: amt,
-                date: "Dec 22, 2026",
-                method: "Stripe • •••• 1881",
-                status: "Verified",
-            },
-            ...list,
-        ]);
-        setPage(1);
-        setModalOpen(false);
-
-        const message = `Stripe Checkout completed — Thank you for your $${amt.toFixed(2)} contribution to ${purpose}.`;
-        setBanner(message);
-        toast.success(message);
+        setSubmitting(true);
+        (async () => {
+            try {
+                // POST /api/v1/payments/init — amount is integer poisha, currency BDT.
+                // Identity comes from the JWT; the response only has the gateway
+                // session. The browser then redirects to the gateway URL.
+                const payment = await apiRequest<{ gatewayUrl: string; tranId: string }>(
+                    "/api/v1/payments/init",
+                    {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ amount: poisha, currency: "BDT" }),
+                    },
+                );
+                window.location.href = payment.gatewayUrl;
+            } catch (error) {
+                toast.error(error instanceof Error ? error.message : "Could not start the payment.");
+            } finally {
+                setSubmitting(false);
+            }
+        })();
     }
 
     return (
@@ -108,14 +145,14 @@ export function Funding() {
                 <div className="flex flex-col gap-1 min-w-0">
                     <h1 className="font-headline text-headline-lg text-on-surface text-balance">Funding &amp; Contributions</h1>
                     <p className="font-body text-body-md text-on-surface-variant text-pretty">
-                        Support urgent blood transport, cold-chain kits, and donor outreach through verified Stripe contributions.
+                        Support urgent blood transport, cold-chain kits, and donor outreach through verified SSLCommerz contributions.
                     </p>
                 </div>
 
                 <button
                     type="button"
                     onClick={openModal}
-                    className="min-h-[44px] px-5 py-2.5 rounded bg-primary text-on-primary hover:bg-primary-container font-label text-label-lg inline-flex items-center justify-center gap-2 shrink-0 transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="min-h-[44px] px-5 py-2.5 rounded bg-primary text-on-primary hover:bg-primary-container font-label text-label-lg inline-flex items-center gap-2 shrink-0 transition-colors duration-state-change ease-state-change focus:outline-none focus:ring-2 focus:ring-primary"
                 >
                     <HeartHandshake className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Give Fund</span>
@@ -135,7 +172,7 @@ export function Funding() {
                         type="button"
                         aria-label="Dismiss notification"
                         onClick={() => setBanner("")}
-                        className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-sm text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-sm text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus:ring-primary"
                     >
                         <X className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -148,7 +185,7 @@ export function Funding() {
                     <div className="flex items-start justify-between gap-3">
                         <div className="flex flex-col gap-1">
                             <p className="font-label text-label-lg text-on-surface-variant">Total Funds Raised</p>
-                            <p className="font-display text-headline-lg text-on-surface tabular-nums">${raised.toLocaleString()}</p>
+                            <p className="font-display text-headline-lg text-on-surface tabular-nums">{raised.toLocaleString()}</p>
                         </div>
                         <div className="w-11 h-11 rounded-md bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
                             <Wallet className="w-5 h-5" aria-hidden="true" />
@@ -156,7 +193,7 @@ export function Funding() {
                     </div>
                     <div className="flex items-center justify-between gap-2 pt-3 border-t border-outline-variant">
                         <span className="font-body text-label-sm text-on-surface-variant truncate">
-                            {count} {verified ? "verified contributions" : "contributions"}
+                            {records.length} contributions
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm whitespace-nowrap shrink-0">Sample preview</span>
                     </div>
@@ -182,15 +219,15 @@ export function Funding() {
                     <div className="flex items-start justify-between gap-3">
                         <div className="flex flex-col gap-1">
                             <p className="font-label text-label-lg text-on-surface-variant">Your Contributions</p>
-                            <p className="font-display text-headline-lg text-on-surface tabular-nums">${yours.toLocaleString()}</p>
+                            <p className="font-display text-headline-lg text-on-surface tabular-nums">{formatBDT(yours)}</p>
                         </div>
                         <div className="w-11 h-11 rounded-md bg-tertiary-container text-on-tertiary-container flex items-center justify-center shrink-0">
                             <ShieldCheck className="w-5 h-5" aria-hidden="true" />
                         </div>
                     </div>
                     <div className="flex items-center justify-between gap-2 pt-3 border-t border-outline-variant">
-                        <span className="font-body text-label-sm text-on-surface-variant">Processed via Stripe</span>
-                        <button type="button" onClick={openModal} className="font-label text-label-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm">
+                        <span className="font-body text-label-sm text-on-surface-variant truncate">Processed via SSLCommerz</span>
+                        <button type="button" onClick={openModal} className="font-label text-label-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus:ring-primary rounded-sm">
                             Contribute again
                         </button>
                     </div>
@@ -216,7 +253,7 @@ export function Funding() {
                             <thead>
                                 <tr className="bg-surface-container-low border-b border-outline-variant">
                                     <th className="px-5 py-3.5 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Contributor</th>
-                                    <th className="px-4 py-3.5 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Fund Purpose</th>
+                                    <th className="px-4 py-3.5 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Tran Id</th>
                                     <th className="px-4 py-3.5 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Amount</th>
                                     <th className="px-4 py-3.5 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Funding Date</th>
                                     <th className="px-5 py-3.5 font-label text-label-sm text-on-surface-variant uppercase tracking-wider text-right">Payment Status</th>
@@ -227,7 +264,7 @@ export function Funding() {
                                     <tr key={item.id} className="hover:bg-surface-container-low/50 transition-colors duration-state-change ease-state-change">
                                         <td className="px-5 py-4">
                                             <div className="flex items-center gap-3 min-w-0">
-                                                <div className="w-9 h-9 rounded-full bg-primary-tint text-primary flex items-center justify-center font-title text-label-sm shrink-0">{item.initials}</div>
+                                                <div className="w-9 h-9 rounded-full bg-primary-tint text-primary flex items-center justify-center font-title text-label-sm shrink-0">{item.name.charAt(0)}</div>
                                                 <div className="min-w-0">
                                                     <p className="font-title text-body-md text-on-surface truncate">{item.name}</p>
                                                     <p className="font-body text-label-sm text-on-surface-variant truncate">{item.email}</p>
@@ -235,19 +272,16 @@ export function Funding() {
                                             </div>
                                         </td>
                                         <td className="px-4 py-4">
-                                            <span className="font-body text-body-md text-on-surface">{item.purpose}</span>
+                                            <span className="font-mono text-mono-md text-on-surface break-all">{item.tranId}</span>
                                         </td>
                                         <td className="px-4 py-4">
-                                            <span className="font-mono text-mono-md text-on-surface tabular-nums font-semibold">${item.amount.toFixed(2)}</span>
+                                            <span className="font-mono text-mono-md text-on-surface tabular-nums font-semibold">{formatBDT(item.amount)}</span>
                                         </td>
                                         <td className="px-4 py-4">
                                             <span className="font-body text-body-md text-on-surface-variant whitespace-nowrap">{item.date}</span>
                                         </td>
                                         <td className="px-5 py-4 text-right">
-                                            <div className="inline-flex items-center justify-end gap-2">
-                                                <span className="font-body text-label-sm text-on-surface-variant whitespace-nowrap">{item.method}</span>
-                                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm whitespace-nowrap">{item.status}</span>
-                                            </div>
+                                            <span className="font-body text-label-sm text-on-surface-variant whitespace-nowrap">{item.status}</span>
                                         </td>
                                     </tr>
                                 ))}
@@ -261,17 +295,17 @@ export function Funding() {
                             <article key={item.id} className="bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col justify-between gap-3">
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="flex items-center gap-3 min-w-0">
-                                        <div className="w-9 h-9 rounded-full bg-primary-tint text-primary flex items-center justify-center font-title text-label-sm shrink-0">{item.initials}</div>
+                                        <div className="w-9 h-9 rounded-full bg-primary-tint text-primary flex items-center justify-center font-title text-label-sm shrink-0">{item.name.charAt(0)}</div>
                                         <div className="min-w-0">
                                             <h3 className="font-title text-title-md text-on-surface truncate">{item.name}</h3>
-                                            <p className="font-body text-label-sm text-on-surface-variant truncate">{item.purpose}</p>
+                                            <p className="font-body text-label-sm text-on-surface-variant truncate">{item.email}</p>
                                         </div>
                                     </div>
-                                    <span className="font-mono text-mono-md text-on-surface tabular-nums font-semibold shrink-0">${item.amount.toFixed(2)}</span>
+                                    <span className="font-mono text-mono-md text-on-surface tabular-nums font-semibold shrink-0">{formatBDT(item.amount)}</span>
                                 </div>
 
                                 <div className="pt-3 border-t border-outline-variant flex flex-wrap items-center justify-between gap-2">
-                                    <span className="font-body text-label-sm text-on-surface-variant">{item.date} • {item.method}</span>
+                                    <span className="font-body text-label-sm text-on-surface-variant">{item.date} • {item.tranId}</span>
                                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">{item.status}</span>
                                 </div>
                             </article>
@@ -287,7 +321,7 @@ export function Funding() {
                             type="button"
                             disabled={currentPage <= 1}
                             onClick={() => setPage(currentPage - 1)}
-                            className="min-h-[38px] px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-sm inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            className="min-h-[38px] px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-sm inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus:ring-primary"
                         >
                             <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                             <span>Prev</span>
@@ -298,7 +332,7 @@ export function Funding() {
                                 type="button"
                                 aria-current={p === currentPage ? "page" : undefined}
                                 onClick={() => setPage(p)}
-                                className={`min-h-[38px] min-w-[38px] px-3 py-1.5 rounded border font-label text-label-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                                className={`min-h-[38px] min-w-[38px] px-3 py-1.5 rounded border font-label text-label-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus:ring-primary ${
                                     p === currentPage
                                         ? "bg-primary text-on-primary border-primary"
                                         : "bg-surface-container-lowest text-on-surface border-outline-variant hover:bg-surface-container-low"
@@ -311,7 +345,7 @@ export function Funding() {
                             type="button"
                             disabled={currentPage >= totalPages}
                             onClick={() => setPage(currentPage + 1)}
-                            className="min-h-[38px] px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-sm inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            className="min-h-[38px] px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-sm inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus:ring-primary"
                         >
                             <span>Next</span>
                             <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -331,15 +365,15 @@ export function Funding() {
                                     <CreditCard className="w-5 h-5" aria-hidden="true" />
                                 </div>
                                 <div className="flex flex-col gap-0.5">
-                                    <h3 id="give-fund-modal-title" className="font-title text-title-lg text-on-surface">Give Fund via Stripe</h3>
-                                    <p className="font-body text-body-md text-on-surface-variant">Choose an amount to continue to secure Stripe Checkout.</p>
+                                    <h3 id="give-fund-modal-title" className="font-title text-title-lg text-on-surface">Give Fund via SSLCommerz</h3>
+                                    <p className="font-body text-body-md text-on-surface-variant">Choose an amount to continue to the SSLCommerz checkout.</p>
                                 </div>
                             </div>
                             <button
                                 type="button"
                                 aria-label="Close funding dialog"
                                 onClick={() => setModalOpen(false)}
-                                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-sm text-on-surface-variant hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-sm text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus:ring-primary"
                             >
                                 <X className="w-4 h-4" aria-hidden="true" />
                             </button>
@@ -348,7 +382,7 @@ export function Funding() {
                         <form onSubmit={submitFund} className="flex flex-col gap-4">
                             {/* Preset Amounts */}
                             <div className="flex flex-col gap-2">
-                                <span className="font-label text-label-sm text-on-surface-variant">Select Amount (USD)</span>
+                                <span className="font-label text-label-sm text-on-surface-variant">Select Amount (BDT)</span>
                                 <div className="grid grid-cols-4 gap-2">
                                     {PRESET_AMOUNTS.map((value) => (
                                         <button
@@ -360,7 +394,7 @@ export function Funding() {
                                             }}
                                             className={preset === value ? presetActive : presetInactive}
                                         >
-                                            ${value}
+                                            {value}
                                         </button>
                                     ))}
                                 </div>
@@ -369,19 +403,16 @@ export function Funding() {
                             {/* Custom Amount & Purpose */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <label className="flex flex-col gap-1.5">
-                                    <span className="font-label text-label-sm text-on-surface-variant">Custom Amount (USD)</span>
-                                    <span className="relative">
-                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-mono-md text-on-surface-variant">$</span>
-                                        <input
-                                            type="number"
-                                            min={1}
-                                            step={1}
-                                            required
-                                            value={amount}
-                                            onChange={(event) => setAmount(Number(event.target.value))}
-                                            className="w-full rounded border border-outline-variant bg-surface-container-lowest pl-7 pr-3 py-2 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:ring-1 focus:ring-primary"
-                                        />
-                                    </span>
+                                    <span className="font-label text-label-sm text-on-surface-variant">Custom Amount (BDT)</span>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        step={1}
+                                        required
+                                        value={amount}
+                                        onChange={(event) => setAmount(Number(event.target.value))}
+                                        className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:ring-1 focus:ring-primary"
+                                    />
                                 </label>
                                 <label className="flex flex-col gap-1.5">
                                     <span className="font-label text-label-sm text-on-surface-variant">Fund Purpose</span>
@@ -404,26 +435,27 @@ export function Funding() {
                                 <div className="flex items-center gap-2.5 min-w-0">
                                     <Lock className="w-4 h-4 text-secondary shrink-0" aria-hidden="true" />
                                     <div className="min-w-0">
-                                        <p className="font-title text-label-lg text-on-surface">Stripe Checkout</p>
+                                        <p className="font-title text-label-lg text-on-surface">SSLCommerz Checkout</p>
                                         <p className="font-body text-label-sm text-on-surface-variant">Card, Apple Pay, or Google Pay • Encrypted</p>
                                     </div>
                                 </div>
-                                <span className="px-2.5 py-1 rounded-full bg-surface-container-lowest border border-outline-variant font-mono text-mono-md text-on-surface shrink-0">STRIPE</span>
+                                <span className="px-2.5 py-1 rounded-full bg-surface-container-lowest border border-outline-variant font-mono text-mono-md text-on-surface shrink-0">SSLCommerz</span>
                             </div>
 
                             <div className="flex items-center justify-end gap-3 pt-1">
                                 <button
                                     type="button"
                                     onClick={() => setModalOpen(false)}
-                                    className="min-h-10 px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                    className="min-h-10 px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg focus-visible:outline-none focus-visible:ring-2 focus:ring-primary"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
-                                    className="min-h-10 px-5 py-2 rounded bg-primary hover:bg-primary-container text-on-primary font-label text-label-lg inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                    disabled={submitting}
+                                    className="min-h-10 px-5 py-2 rounded bg-primary hover:bg-primary-container text-on-primary font-label text-label-lg inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus:ring-primary disabled:opacity-60"
                                 >
-                                    <span>Continue to Stripe Checkout</span>
+                                    <span>Continue to SSLCommerz Checkout</span>
                                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
                                 </button>
                             </div>

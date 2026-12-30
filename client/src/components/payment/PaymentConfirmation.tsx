@@ -20,7 +20,7 @@ export function PaymentConfirmation() {
                                 <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
                                 <span>Step 1 of 2 • Review</span>
                             </span>
-                            <span className="font-mono text-mono-md text-on-surface-variant">TXN-DB-2026-84910</span>
+                            <span className="font-mono text-mono-md text-on-surface-variant">No active transaction</span>
                         </div>
 
                         <h1
@@ -30,7 +30,7 @@ export function PaymentConfirmation() {
                             Confirm Your Funding
                         </h1>
                         <p className="font-body text-body-md text-on-surface-variant text-pretty">
-                            Please review your contribution summary below before continuing to the Stripe payment gateway.
+                            Choose an amount on the funding page to start a secure SSLCommerz contribution.
                         </p>
                     </div>
 
@@ -38,11 +38,11 @@ export function PaymentConfirmation() {
                     <div className="rounded-md bg-surface-container-low border border-outline-variant p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div className="flex flex-col gap-0.5">
                             <span className="font-label text-label-sm text-on-surface-variant">Funding Amount</span>
-                            <span className="font-display text-headline-lg text-on-surface tabular-nums">$25.00 USD</span>
+                            <span className="font-display text-headline-lg text-on-surface tabular-nums">—</span>
                         </div>
                         <div className="flex items-center gap-2 self-start sm:self-center px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant">
                             <HeartHandshake className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                            <span className="font-label text-label-sm text-on-surface">Emergency Logistics</span>
+                            <span className="font-label text-label-sm text-on-surface">Funding Contribution</span>
                         </div>
                     </div>
 
@@ -55,19 +55,19 @@ export function PaymentConfirmation() {
                         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div className="flex flex-col gap-0.5">
                                 <dt className="font-label text-label-sm text-on-surface-variant">Contributor</dt>
-                                <dd className="font-body text-body-md text-on-surface">Nadia Rahman</dd>
+                                <dd className="font-body text-body-md text-on-surface">—</dd>
                             </div>
                             <div className="flex flex-col gap-0.5">
                                 <dt className="font-label text-label-sm text-on-surface-variant">Receipt Email</dt>
-                                <dd className="font-body text-body-md text-on-surface truncate">nadia.rahman@dropbuddy.org</dd>
+                                <dd className="font-body text-body-md text-on-surface truncate">—</dd>
                             </div>
                             <div className="flex flex-col gap-0.5">
                                 <dt className="font-label text-label-sm text-on-surface-variant">Transaction Reference</dt>
-                                <dd className="font-mono text-mono-md text-on-surface break-all">TXN-DB-2026-84910</dd>
+                                <dd className="font-mono text-mono-md text-on-surface break-all">—</dd>
                             </div>
                             <div className="flex flex-col gap-0.5">
                                 <dt className="font-label text-label-sm text-on-surface-variant">Payment Gateway</dt>
-                                <dd className="font-body text-body-md text-on-surface">Stripe Checkout</dd>
+                                <dd className="font-body text-body-md text-on-surface">SSLCommerz</dd>
                             </div>
                         </dl>
                     </div>
@@ -80,10 +80,10 @@ export function PaymentConfirmation() {
                     >
                         <ShieldCheck className="w-5 h-5 text-secondary shrink-0 mt-0.5" aria-hidden="true" />
                         <div className="flex flex-col gap-1">
-                            <p className="font-title text-label-lg text-on-surface">Proceeding to Stripe Checkout</p>
+                            <p className="font-title text-label-lg text-on-surface">Proceeding to SSLCommerz Checkout</p>
                             <p className="font-body text-body-md text-on-surface-variant text-pretty">
-                                Clicking &ldquo;Proceed to Payment&rdquo; will redirect you to Stripe&rsquo;s secure checkout page to
-                                authorize your card, Apple Pay, or Google Pay payment. DropBuddy does not store card details.
+                                Choosing an amount on the funding page will create a contribution record and redirect you to
+                                SSLCommerz&rsquo;s secure checkout page. DropBuddy does not store card details.
                             </p>
                         </div>
                     </div>
@@ -91,18 +91,18 @@ export function PaymentConfirmation() {
                     {/* Actions */}
                     <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
                         <Link
-                            href="/dashboard/funding"
+                            href="/dashboard"
                             className="min-h-11 px-4 py-2.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg inline-flex items-center justify-center gap-2 transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                             <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-                            <span>Back to Funding</span>
+                            <span>Back to Dashboard</span>
                         </Link>
 
                         <Link
-                            href="/payment/pending"
+                            href="/dashboard/funding"
                             className="min-h-11 px-6 py-2.5 rounded bg-primary hover:bg-primary-container text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-2 transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
-                            <span>Proceed to Payment</span>
+                            <span>Continue to Funding</span>
                             <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                         </Link>
                     </div>

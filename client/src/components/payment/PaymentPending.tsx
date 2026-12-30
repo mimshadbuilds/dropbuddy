@@ -4,13 +4,21 @@ import { useState } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowLeft, Clock, Loader2, Lock, RefreshCw } from "lucide-react";
 import { PaymentHeader } from "./PaymentHeader";
+import type { PaymentSummary } from "./types";
+import { formatBDT, formatDateTime } from "@/lib/format";
 
-export function PaymentPending() {
+export function PaymentPending({
+    record,
+    onRefresh,
+}: {
+    record: PaymentSummary;
+    onRefresh: () => void;
+}) {
     const [checked, setChecked] = useState(false);
 
     return (
         <div className="min-h-screen flex flex-col bg-surface text-on-surface font-body antialiased">
-            <PaymentHeader icon={Lock} label="Stripe Verification" />
+            <PaymentHeader icon={Lock} label="SSLCommerz Verification" tone="warning" />
 
             {/* Centered Payment Pending Status Card */}
             <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
@@ -39,7 +47,7 @@ export function PaymentPending() {
                             </h1>
 
                             <p className="font-body text-body-md text-on-surface-variant max-w-md text-pretty">
-                                We are currently verifying your contribution with Stripe. This usually takes a few moments while
+                                We are currently verifying your contribution with SSLCommerz. This usually takes a few moments while
                                 your bank confirms the authorization.
                             </p>
                         </div>
@@ -49,25 +57,25 @@ export function PaymentPending() {
                     <div className="rounded-md bg-surface-container-low border border-outline-variant p-4 sm:p-5 flex flex-col gap-3">
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-outline-variant">
                             <span className="font-title text-title-md text-on-surface">Transaction Details</span>
-                            <span className="font-mono text-mono-md text-on-surface-variant">STRIPE</span>
+                            <span className="font-mono text-mono-md text-on-surface-variant uppercase">{record.gateway}</span>
                         </div>
 
                         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div className="flex flex-col gap-0.5">
                                 <dt className="font-label text-label-sm text-on-surface-variant">Transaction Reference</dt>
-                                <dd className="font-mono text-mono-md text-on-surface break-all">TXN-DB-2026-84910</dd>
+                                <dd className="font-mono text-mono-md text-on-surface break-all">{record.tranId}</dd>
                             </div>
                             <div className="flex flex-col gap-0.5">
                                 <dt className="font-label text-label-sm text-on-surface-variant">Contribution Amount</dt>
-                                <dd className="font-mono text-mono-md text-on-surface tabular-nums">$25.00 USD</dd>
+                                <dd className="font-mono text-mono-md text-on-surface tabular-nums">{formatBDT(record.amount)}</dd>
                             </div>
                             <div className="flex flex-col gap-0.5">
-                                <dt className="font-label text-label-sm text-on-surface-variant">Fund Purpose</dt>
-                                <dd className="font-body text-body-md text-on-surface">Emergency Logistics</dd>
+                                <dt className="font-label text-label-sm text-on-surface-variant">Status</dt>
+                                <dd className="font-body text-body-md text-on-surface capitalize">{record.status}</dd>
                             </div>
                             <div className="flex flex-col gap-0.5">
                                 <dt className="font-label text-label-sm text-on-surface-variant">Initiated</dt>
-                                <dd className="font-body text-body-md text-on-surface">Dec 22, 2026 • 04:42 AM</dd>
+                                <dd className="font-body text-body-md text-on-surface">{formatDateTime(record.createdAt)}</dd>
                             </div>
                         </dl>
                     </div>
@@ -94,14 +102,17 @@ export function PaymentPending() {
                         aria-live="polite"
                         className={`${checked ? "" : "hidden"} text-center font-body text-label-sm text-on-surface-variant`}
                     >
-                        Still awaiting confirmation from Stripe. Your Funding page will update automatically once verified.
+                        Still awaiting confirmation from SSLCommerz. Use Refresh Status to check again.
                     </p>
 
                     {/* Navigation Actions */}
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
                         <button
                             type="button"
-                            onClick={() => setChecked(true)}
+                            onClick={() => {
+                                setChecked(true);
+                                onRefresh();
+                            }}
                             className="min-h-11 px-4 py-2.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg inline-flex items-center justify-center gap-2 transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                             <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
