@@ -31,7 +31,9 @@ const corsOptions: CorsOptions = {
 app.use(cors(corsOptions));
 
 // 3./4. Body parsers with 100kb limits — urlencoded must be preserved for
-//       SSLCommerz gateway callbacks (docs/api-design.md §6.1).
+//       SSLCommerz gateway callbacks (docs/api-design.md §6.1), and the Stripe
+//       webhook needs the exact raw JSON bytes before express.json parses them.
+app.use('/api/v1/payments/webhook/stripe', express.raw({ type: 'application/json', limit: '100kb' }));
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 

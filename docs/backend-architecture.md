@@ -6,14 +6,16 @@
 | Project | DropBuddy — blood donation platform |
 | Base path | `/api/v1` (APPROVED — `AP-11`) |
 | Architecture reference | [NS-Sheam/parcel-pro](https://github.com/NS-Sheam/parcel-pro) (`api/`) |
-| Status | **APPROVED — Stage 2 frozen (22 December 2026)** — existing scaffold preserved; no modules implemented |
+| Status | **APPROVED — Stage 2 decisions frozen (22 December 2026)**; modules in §2–§6 implemented (`POST /chat` pending) |
 | Companion documents | `docs/system-architecture.md`, `docs/authentication.md`, `docs/api-design.md`, `docs/database-design.md`, `docs/external-services.md`, `docs/open-questions.md` |
 
-> This document specifies the target shape of `server/`. It follows the ParcelPro backend conventions (module layout, route registry, middleware chain, error envelope) adapted to DropBuddy's business rules. The existing scaffold files listed in `docs/requirements.md` §5.2 are kept as-is; the empty placeholder files (`AppError.ts`, `catchAsync.ts`, `sendResponse.ts`, `globalErrorHandler.ts`, `routes/index.ts`, `modules/example/*`) are filled in during implementation, not recreated.
+> This document specifies the shape of `server/`, following ParcelPro backend conventions adapted to DropBuddy's business rules. The scaffold conventions are preserved; `AppError.ts`, `catchAsync.ts`, `sendResponse.ts`, `globalErrorHandler.ts` and the `routes/index.ts` registry are implemented, all feature modules below are active, `server/index.ts` was removed (`AP-21`), and `modules/example/*` remains as a convention placeholder.
 
 ---
 
-## 1. Review of the existing backend scaffold (APPROVED — preserve)
+## 1. Review of the original backend scaffold (APPROVED — historical Stage 2 baseline, 21 December 2026)
+
+> The "Current state" column records the 21 December 2026 starter scaffold (`docs/requirements.md` §5.2); the planned treatment has since been carried out as described above and in §2–§5.
 
 | Path | Current state | Planned treatment |
 | --- | --- | --- |
@@ -28,7 +30,7 @@
 
 ---
 
-## 2. Target directory layout (PROPOSED)
+## 2. Directory layout (design shape; implemented modules noted below)
 
 ```text
 server/src/
@@ -69,24 +71,29 @@ server/src/
 
 **Module convention (ParcelPro):** each domain module owns `<name>.{route,controller,service,model,interface,validation}.ts`; admin-only route files are `<name>.admin.route.ts`. Controllers parse/validate and call services; services hold business logic; models hold schemas and indexes; `services/` at top level holds third-party HTTP clients.
 
+**Actual implementation (factual note):** the active modules are `health`, `user` (`user.route.ts` mounted at `/auth` + `user.admin.route.ts` at `/admin/users`), `donationRequest`, `donorSearch`, `location`, `payment` (`payment.route.ts` + `payment.admin.route.ts`) and the `example` placeholder; `config/{env,sslcommerz}.ts`, `middlewares/{authenticate,authorizeRoles,validateRequest,globalErrorHandler}.ts`, `errors/AppError.ts`, `utils/{catchAsync,sendResponse}.ts` and `types/express.d.ts` are implemented. `scripts/promote-admin.ts`, `services/*` and the `chat` module are **not yet implemented**.
+
 ---
 
-## 3. Route registration (ParcelPro pattern)
+## 3. Route registration (ParcelPro pattern — implemented)
 
-`src/routes/index.ts` (currently empty) becomes a registry mounted at `/api/v1`:
+`src/routes/index.ts` is a registry mounted at `/api/v1`:
 
 ```ts
 interface ModuleRoute { path: string; route: Router }
 
 const moduleRoutes: ModuleRoute[] = [
   { path: '/health',          route: HealthRoutes },
-  { path: '/auth',            route: AuthRoutes },          // GET/PATCH /me
+  { path: '/auth',            route: UserRoutes },          // GET/PATCH /me
   { path: '/requests',        route: DonationRequestRoutes },
-  { path: '/payments',        route: PaymentRoutes },
   { path: '/admin/users',     route: AdminUserRoutes },
-  { path: '/chat',            route: ChatRoutes },          // authentication required (AP-24)
+  { path: '/donors',          route: DonorSearchRoutes },
+  { path: '/locations',       route: LocationRoutes },
+  { path: '/payments',        route: PaymentRoutes },       // includes PaymentAdminRoutes
 ];
 ```
+
+`POST /chat` (`ChatRoutes`) is planned — not registered yet (the client chatbot is a static clone).
 
 `app.ts` mounts `app.use('/api/v1', router)` (**APPROVED — `AP-11`**, matches ParcelPro).
 
@@ -195,6 +202,6 @@ Full flow in `docs/external-services.md` §3: create pending `payments` record �
 | Item | Current | Options / decision | See |
 | --- | --- | --- | --- |
 | Server dev/prod scripts | `nodemon+tsx` dev / `tsc` build / `node` start / `typecheck` (identical in shape to ParcelPro) | **APPROVED (`AP-12`): keep unchanged** — `dev` = nodemon + tsx, `build` = tsc, `start` = Node on compiled JS, `typecheck` = `tsc --noEmit`; all run via `bun run`. Bun-native runner declined; working tooling is not replaced unnecessarily | `AP-12` |
-| Server dependencies | `express`, `cors`, `dotenv` only | **APPROVED to install (`AP-14`, not yet installed):** `mongoose` (AP-09), `zod` (AP-13), `helmet`, `jose` (AP-01), **`@google/genai`** (`AP-17` — Gemini SDK, separate justification per AP-14). **Retained existing (never re-added):** `express`, `cors`, `dotenv`. **Dev tooling preserved:** `nodemon`, `tsx`, TypeScript. **Excluded:** `express-rate-limit` (not in ParcelPro's `api/package.json`); any other package needs separate justification; no duplicates of existing packages. Client-side packages not covered | `AP-13`, `AP-14`, `AP-17` |
+| Server dependencies | `express`, `cors`, `dotenv` (initial scaffold); **now installed:** `mongoose` (AP-09), `zod` (AP-13), `helmet`, `jose` (AP-01), `mongodb` (Better Auth native driver), **`@google/genai`** (`AP-17`) | **APPROVED (`AP-14`, `AP-17`) and installed.** **Retained existing (never re-added):** `express`, `cors`, `dotenv`. **Dev tooling preserved:** `nodemon`, `tsx`, TypeScript. **Excluded:** `express-rate-limit` (not in ParcelPro's `api/package.json`); any other package needs separate justification; no duplicates of existing packages. Client-side packages not covered | `AP-13`, `AP-14`, `AP-17` |
 
 *End of backend architecture document.*

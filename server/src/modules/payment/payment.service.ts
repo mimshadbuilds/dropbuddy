@@ -1,20 +1,25 @@
 import { randomUUID } from "node:crypto";
 import { Types } from "mongoose";
+import type Stripe from "stripe";
 import { Payment, type PaymentDocument, type PaymentStatus } from "./payment.model.js";
 import { sslcommerzProvider } from "../../config/sslcommerz.js";
+import { getStripeClient } from "../../config/stripe.js";
+import env from "../../config/env.js";
 import { AppError } from "../../errors/AppError.js";
 import { ERROR_CODES } from "../../constants/errorCodes.js";
 
 // ---------------------------------------------------------------------------
 // Common payment-provider interface (AP-15 — docs/backend-architecture.md
-// §6.4). The shapes below are gateway-neutral on purpose: no SSLCommerz
-// field names cross into the business logic; the adapter in
-// config/sslcommerz.ts maps raw gateway responses onto them. Stripe stays
-// deferred (AP-15) — when triggered it implements this same interface.
+// §6.4). The shapes below are gateway-neutral on purpose: no gateway-specific
+// field names cross into the shared business logic. SSLCommerz is implemented
+// in config/sslcommerz.ts (unchanged); Stripe hosted Checkout is implemented
+// alongside it in this module using its own `stripeSessionId` record field.
 // ---------------------------------------------------------------------------
 
 export interface InitSessionInput {
     tranId: string;
+    /** Authenticated user's MongoDB id — used for Stripe session metadata. */
+    userId: string;
     amountPoisha: number;
     currency: "BDT";
     /** Prefill data of the authenticated contributor — never trusted identity. */
@@ -25,6 +30,8 @@ export interface InitSessionInput {
 
 export interface GatewaySession {
     gatewayUrl: string;
+    /** Set only when the provider returns a session id (Stripe `cs_...`). */
+    providerSessionId?: string;
 }
 
 export interface GatewayValidation {
@@ -100,6 +107,72 @@ const isTerminal = (status: PaymentStatus): boolean => TERMINAL.includes(status)
 
 const isGatewayError = (error: unknown): boolean =>
     error instanceof AppError && error.code === ERROR_CODES.PAYMENT_GATEWAY_ERROR;
+
+const stripeGatewayUnavailable = (): AppError =>
+    new AppError(502, "Payment gateway is unavailable", ERROR_CODES.PAYMENT_GATEWAY_ERROR);
+
+/**
+ * Stripe is the temporary active provider when its credentials are configured;
+ * SSLCommerz remains intact and is used when Stripe is not configured (and for
+ * all existing SSLCommerz records/callbacks).
+ */
+export const getActivePaymentGateway = (): "stripe" | "sslcommerz" =>
+    env.STRIPE.secretKey && env.STRIPE.webhookSecret ? "stripe" : "sslcommerz";
+
+const isApprovedStripeCheckoutUrl = (value: string): boolean => {
+    try {
+        const url = new URL(value);
+        return url.protocol === "https:" && url.hostname === "checkout.stripe.com";
+    } catch {
+        return false;
+    }
+};
+
+/**
+ * Stripe hosted Checkout session creation. BDT is a TWO-decimal currency in
+ * Stripe (verified against docs.stripe.com/currencies: absent from the
+ * zero-decimal list), so our stored integer poisha equals Stripe's `amount`
+ * directly — 2500 poisha = 25.00 BDT → `amount: 2500`.
+ */
+const stripeGateway = {
+    initSession: async (input: InitSessionInput): Promise<GatewaySession> => {
+        const stripe = getStripeClient();
+        let session: Stripe.Checkout.Session;
+        try {
+            session = await stripe.checkout.sessions.create({
+                mode: "payment",
+                customer_email: input.customerEmail,
+                client_reference_id: input.tranId,
+                line_items: [
+                    {
+                        price_data: {
+                            currency: "bdt",
+                            unit_amount: input.amountPoisha,
+                            product_data: { name: "DropBuddy funding contribution" },
+                        },
+                        quantity: 1,
+                    },
+                ],
+                metadata: { userId: input.userId, tranId: input.tranId },
+                payment_intent_data: { metadata: { userId: input.userId, tranId: input.tranId } },
+                success_url: `${env.WEB_URL}/payment/success?tranId=${encodeURIComponent(input.tranId)}`,
+                cancel_url: `${env.WEB_URL}/payment/cancel?tranId=${encodeURIComponent(input.tranId)}`,
+            });
+        } catch {
+            throw stripeGatewayUnavailable();
+        }
+
+        if (
+            typeof session.id !== "string" ||
+            !session.id.startsWith("cs_") ||
+            typeof session.url !== "string" ||
+            !isApprovedStripeCheckoutUrl(session.url)
+        ) {
+            throw stripeGatewayUnavailable();
+        }
+        return { gatewayUrl: session.url, providerSessionId: session.id };
+    },
+};
 
 /** Audit snapshot of a validation response — allow-listed fields only. */
 const snapshotValidation = (validation: GatewayValidation): Record<string, unknown> => ({
@@ -395,6 +468,188 @@ const reconcileInFlight = async (
 };
 
 // ---------------------------------------------------------------------------
+// Stripe webhook & reconciliation (own `stripeSessionId` field; never writes
+// a Stripe session id into SSLCommerz's `providerValidationId`, and never
+// trusts browser redirects or webhook payload fields as proof of payment).
+// ---------------------------------------------------------------------------
+
+const snapshotStripeSession = (session: Stripe.Checkout.Session): Record<string, unknown> => ({
+    id: session.id,
+    mode: session.mode,
+    status: session.status,
+    payment_status: session.payment_status,
+    amount_total: session.amount_total,
+    currency: session.currency,
+    client_reference_id: session.client_reference_id,
+    payment_intent:
+        typeof session.payment_intent === "string"
+            ? session.payment_intent
+            : (session.payment_intent?.id ?? null),
+    metadata: {
+        userId: session.metadata?.userId ?? null,
+        tranId: session.metadata?.tranId ?? null,
+    },
+});
+
+/**
+ * Full server-side match of a Stripe session against our payment record:
+ * session id, mode, currency, amount (integer poisha), client reference,
+ * metadata ownership and gateway.
+ */
+const validateStripeSession = (
+    session: Stripe.Checkout.Session,
+    record: PaymentDocument
+): boolean =>
+    record.gateway === "stripe" &&
+    typeof record.stripeSessionId === "string" &&
+    session.id === record.stripeSessionId &&
+    session.mode === "payment" &&
+    (session.currency ?? "").toLowerCase() === "bdt" &&
+    session.amount_total === record.amount &&
+    session.client_reference_id === record.tranId &&
+    session.metadata?.tranId === record.tranId &&
+    session.metadata?.userId === record.userId.toString();
+
+/** `success` only on a fully paid session; conditional and idempotent. */
+const settleStripe = async (
+    record: PaymentDocument,
+    session: Stripe.Checkout.Session
+): Promise<CallbackResult> => {
+    if (session.payment_status !== "paid") {
+        return { kind: "invalid", tranId: record.tranId, status: record.status };
+    }
+    if (!validateStripeSession(session, record)) {
+        console.error(`Stripe session validation rejected for tranId ${record.tranId}`);
+        return { kind: "mismatch", tranId: record.tranId, status: record.status };
+    }
+    const result = await Payment.updateOne(
+        { _id: record._id, status: { $ne: "success" } },
+        { $set: { status: "success", stripeSessionId: session.id, rawCallback: snapshotStripeSession(session) } }
+    );
+    if (result.matchedCount === 1) {
+        return { kind: "success", tranId: record.tranId, status: "success" };
+    }
+    const current = await Payment.findById(record._id);
+    return { kind: "already", tranId: record.tranId, status: current?.status ?? record.status };
+};
+
+/** Conditional non-terminal → failed|canceled; never downgrades `success`. */
+const markStripeTerminal = async (
+    record: PaymentDocument,
+    status: "failed" | "canceled",
+    session: Stripe.Checkout.Session
+): Promise<CallbackResult> => {
+    if (!validateStripeSession(session, record)) {
+        return { kind: "mismatch", tranId: record.tranId, status: record.status };
+    }
+    const result = await Payment.updateOne(
+        { _id: record._id, status: { $in: NON_TERMINAL } },
+        { $set: { status, rawCallback: snapshotStripeSession(session) } }
+    );
+    return result.matchedCount === 1
+        ? { kind: status, tranId: record.tranId, status }
+        : alreadyResult(record);
+};
+
+/**
+ * Dedicated Stripe webhook processor. Unrelated event types are ignored;
+ * every handled event is validated against our record before any state change.
+ */
+export const processStripeWebhook = async (event: Stripe.Event): Promise<CallbackResult> => {
+    const handled = [
+        "checkout.session.completed",
+        "checkout.session.async_payment_succeeded",
+        "checkout.session.async_payment_failed",
+        "checkout.session.expired",
+    ];
+    if (!handled.includes(event.type)) {
+        return { kind: "noop", tranId: null, status: null };
+    }
+
+    const session = event.data?.object as Stripe.Checkout.Session | undefined;
+    if (!session || typeof session.id !== "string" || !session.id.startsWith("cs_")) {
+        return { kind: "invalid", tranId: null, status: null };
+    }
+
+    const record = await Payment.findOne({ stripeSessionId: session.id, gateway: "stripe" });
+    if (!record) {
+        return { kind: "not_found", tranId: null, status: null };
+    }
+    if (record.status === "success") {
+        // `success` is immutable — no delayed failure/expiry can downgrade it.
+        return { kind: "already", tranId: record.tranId, status: "success" };
+    }
+
+    if (event.type === "checkout.session.expired") {
+        return markStripeTerminal(record, "canceled", session);
+    }
+    if (event.type === "checkout.session.async_payment_failed") {
+        // A late authoritative capture wins over an earlier failure (F9).
+        if (session.payment_status === "paid") {
+            return settleStripe(record, session);
+        }
+        return markStripeTerminal(record, "failed", session);
+    }
+    // checkout.session.completed / async_payment_succeeded
+    return settleStripe(record, session);
+};
+
+/**
+ * Server-side reconciliation for a Stripe record (init double-charge guard and
+ * authenticated verify). Stripe API failures are inconclusive: they throw
+ * PAYMENT_GATEWAY_ERROR so no duplicate session can ever be opened.
+ */
+export const reconcileStripeInFlight = async (
+    record: PaymentDocument
+): Promise<ReconcileOutcome> => {
+    if (!record.stripeSessionId) {
+        // No session was ever created — safe to abandon.
+        const outcome = await cancelIfUnchanged(record, record.status, {
+            gateway: "stripe",
+            session: null,
+        });
+        return outcome === "stale" ? blocked("in_flight") : { outcome: "settled" };
+    }
+
+    let session: Stripe.Checkout.Session;
+    try {
+        session = await getStripeClient().checkout.sessions.retrieve(record.stripeSessionId);
+    } catch {
+        throw stripeGatewayUnavailable();
+    }
+
+    if (!validateStripeSession(session, record)) {
+        return blocked("validation_rejected");
+    }
+
+    if (session.payment_status === "paid") {
+        const outcome = await settleStripe(record, session);
+        return outcome.kind === "mismatch" || outcome.kind === "invalid"
+            ? blocked("validation_rejected")
+            : { outcome: "settled" };
+    }
+    if (session.status === "expired") {
+        await markStripeTerminal(record, "canceled", session);
+        return { outcome: "settled" };
+    }
+    if (session.status === "complete" && session.payment_status === "unpaid") {
+        // Async payment failed / could not be captured.
+        await markStripeTerminal(record, "failed", session);
+        return { outcome: "settled" };
+    }
+    // `open` or processing: still payable — never cancel, never re-initiate.
+    return blocked("in_flight");
+};
+
+const reconcileByGateway = async (
+    record: PaymentDocument,
+    provider: PaymentProvider
+): Promise<ReconcileOutcome> =>
+    record.gateway === "stripe"
+        ? reconcileStripeInFlight(record)
+        : reconcileInFlight(record, provider);
+
+// ---------------------------------------------------------------------------
 // Initiation
 // ---------------------------------------------------------------------------
 
@@ -437,8 +692,11 @@ const inFlightConflict = (): AppError =>
  */
 export const initContribution = async (
     input: InitContributionInput,
-    provider: PaymentProvider = sslcommerzProvider
+    provider?: PaymentProvider,
+    gateway: "stripe" | "sslcommerz" = getActivePaymentGateway()
 ): Promise<InitContributionResult> => {
+    const activeProvider = provider ?? (gateway === "stripe" ? stripeGateway : sslcommerzProvider);
+
     // One in-flight contribution per user (double-charge guard).
     const inFlight = await Payment.findOne({
         userId: new Types.ObjectId(input.userId),
@@ -446,7 +704,7 @@ export const initContribution = async (
     }).sort({ createdAt: -1 });
 
     if (inFlight) {
-        const state = await reconcileInFlight(inFlight, provider);
+        const state = await reconcileByGateway(inFlight, provider ?? sslcommerzProvider);
         if (state.outcome === "blocked") {
             // F2: only a demonstrably safe terminal outcome may start a new
             // initiation — in-flight sessions and rejected validations block.
@@ -463,8 +721,9 @@ export const initContribution = async (
             amount: input.amountPoisha,
             currency: input.currency,
             tranId,
-            gateway: "sslcommerz",
+            gateway,
             status: "initiated",
+            stripeSessionId: null,
         });
     } catch (error) {
         // F1: a concurrent request won the race — partial unique index
@@ -493,8 +752,9 @@ export const initContribution = async (
 
     let session: GatewaySession;
     try {
-        session = await provider.initSession({
+        session = await activeProvider.initSession({
             tranId,
+            userId: input.userId,
             amountPoisha: input.amountPoisha,
             currency: input.currency,
             customerName: input.name,
@@ -503,8 +763,8 @@ export const initContribution = async (
         });
     } catch (error) {
         // The record stays `initiated`; the next init/verify reconciles it
-        // through queryByTranId (no gateway session → canceled). Config and
-        // gateway failures surface as the safe PAYMENT_GATEWAY_ERROR envelope.
+        // against the gateway (no session → canceled). Config and gateway
+        // failures surface as the safe PAYMENT_GATEWAY_ERROR envelope.
         if (error instanceof AppError) {
             throw error;
         }
@@ -513,9 +773,13 @@ export const initContribution = async (
 
     // The session exists and the browser is about to be redirected to it:
     // initiated → pending (conditional — a concurrent callback wins safely).
+    const updates: Record<string, unknown> = { status: "pending" };
+    if (session.providerSessionId) {
+        updates.stripeSessionId = session.providerSessionId;
+    }
     const flipped = await Payment.updateOne(
         { _id: record._id, status: "initiated" },
-        { $set: { status: "pending" } }
+        { $set: updates }
     );
     if (flipped.matchedCount === 0) {
         // Our record was concurrently reconciled/canceled while the session
@@ -779,13 +1043,13 @@ export const verifyPayment = async (
 
     if (!isTerminal(record.status)) {
         try {
-            await reconcileInFlight(record, provider);
+            await reconcileByGateway(record, provider);
         } catch (error) {
             if (!isGatewayError(error)) {
                 throw error;
             }
             // Gateway unavailable: return the stored status unchanged; the
-            // IPN or a later verify reconciles it. Nothing is marked paid.
+            // webhook/IPN or a later verify reconciles it. Nothing is marked paid.
         }
     }
 

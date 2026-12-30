@@ -260,6 +260,41 @@ const SSLCOMMERZ = {
     ipnUrl: sslcommerzIpnUrl,
 } as const;
 
+// --- STRIPE_* (docs/external-services.md §4) — validated by format when
+// present, never required at startup: the app must still run without payment
+// credentials. Keys are reported by name only (never by value) on failure. ---
+
+const stripeSecretKeySchema = z.string().regex(/^sk_(test|live)_[A-Za-z0-9]+$/);
+const stripeWebhookSecretSchema = z.string().regex(/^whsec_[A-Za-z0-9]+$/);
+
+const rawStripeSecretKey = trimmedOrUndefined(process.env.STRIPE_SECRET_KEY);
+const rawStripeWebhookSecret = trimmedOrUndefined(process.env.STRIPE_WEBHOOK_SECRET);
+
+let stripeSecretKey: string | undefined;
+if (rawStripeSecretKey !== undefined) {
+    const result = stripeSecretKeySchema.safeParse(rawStripeSecretKey);
+    if (result.success) {
+        stripeSecretKey = result.data;
+    } else {
+        issues.push("STRIPE_SECRET_KEY: must be a Stripe secret key (sk_test_ or sk_live_)");
+    }
+}
+
+let stripeWebhookSecret: string | undefined;
+if (rawStripeWebhookSecret !== undefined) {
+    const result = stripeWebhookSecretSchema.safeParse(rawStripeWebhookSecret);
+    if (result.success) {
+        stripeWebhookSecret = result.data;
+    } else {
+        issues.push("STRIPE_WEBHOOK_SECRET: must be a Stripe webhook signing secret (whsec_)");
+    }
+}
+
+const STRIPE = {
+    secretKey: stripeSecretKey,
+    webhookSecret: stripeWebhookSecret,
+} as const;
+
 // --- Fail fast: report every issue by name, never by value -------------------
 
 if (issues.length > 0) {
@@ -280,6 +315,7 @@ const env = {
     BETTER_AUTH_JWKS_URL,
     WEB_URL,
     SSLCOMMERZ,
+    STRIPE,
 } as const;
 
 export type Env = typeof env;

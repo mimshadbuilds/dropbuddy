@@ -23,6 +23,8 @@ export interface IPayment {
     status: PaymentStatus;
     /** SSLCommerz `val_id` — records that a validation already ran (idempotency). */
     providerValidationId: string | null;
+    /** Stripe Checkout Session ID (`cs_...`) — only set for `gateway: "stripe"`. */
+    stripeSessionId: string | null;
     /** Sanitized gateway response snapshot for audit — allow-listed fields only. */
     rawCallback: Record<string, unknown> | null;
     createdAt: Date;
@@ -48,6 +50,7 @@ const paymentSchema = new Schema<IPayment>(
         gateway: { type: String, enum: PAYMENT_GATEWAYS, required: true, default: "sslcommerz", immutable: true },
         status: { type: String, enum: PAYMENT_STATUSES, required: true, default: "initiated" },
         providerValidationId: { type: String, default: null, trim: true },
+        stripeSessionId: { type: String, default: null, trim: true },
         rawCallback: { type: Schema.Types.Mixed, default: null },
     },
     { timestamps: true, versionKey: false }
@@ -77,6 +80,17 @@ paymentSchema.index(
 paymentSchema.index(
     { userId: 1 },
     { unique: true, partialFilterExpression: { status: "pending" }, name: "user_one_pending" }
+);
+
+// One payment record per Stripe Checkout Session (Stripe's `cs_...` id is never
+// forced into SSLCommerz's `providerValidationId`).
+paymentSchema.index(
+    { stripeSessionId: 1 },
+    {
+        unique: true,
+        partialFilterExpression: { stripeSessionId: { $type: "string" } },
+        name: "payment_one_stripe_session",
+    }
 );
 
 export const Payment = mongoose.model("Payment", paymentSchema);

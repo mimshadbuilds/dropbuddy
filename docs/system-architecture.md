@@ -5,10 +5,10 @@
 | Document | System architecture, technology stack, client/server split, environments |
 | Project | DropBuddy — blood donation platform |
 | Architecture reference | [NS-Sheam/parcel-pro](https://github.com/NS-Sheam/parcel-pro) |
-| Status | **APPROVED — Stage 2 frozen (22 December 2026)** — no application code beyond the existing scaffold |
+| Status | **APPROVED — Stage 2 decisions frozen (22 December 2026)**; core stack, client/server split and Better Auth Option A implemented; `POST /chat`, ImageBB upload and several UI API wirings pending |
 | Companion documents | `docs/requirements.md`, `docs/backend-architecture.md`, `docs/frontend-architecture.md`, `docs/authentication.md`, `docs/database-design.md`, `docs/api-design.md`, `docs/external-services.md`, `docs/open-questions.md` |
 
-> This document defines the overall shape of the system: the approved stack, how the two applications divide responsibility, how a request flows through them, environment configuration, and development/deployment considerations. Nothing here is implemented yet; see `docs/requirements.md` §5 for the current repository state.
+> This document defines the overall shape of the system: the approved stack, how the two applications divide responsibility, how a request flows through them, environment configuration, and development/deployment considerations. The core architecture is implemented; see `docs/frontend-architecture.md` §5.1 for current client state, `docs/backend-architecture.md` §1–§3 for the server, and `docs/requirements.md` §5 for the historical Stage 2 baseline.
 
 ---
 
@@ -23,7 +23,7 @@
 | Toasts | **sonner** | **APPROVED — `AP-22`, MANDATORY** — form submissions (success/failure) and any user notification; installed during frontend implementation |
 | Motion | **framer-motion** | **APPROVED — `AP-22`** (added 26 December 2026) — homepage section entrance/scroll animations; client-side, not covered by `AP-14` |
 | Charts | **chart.js** | **APPROVED — `AP-22`** (added 27 December 2026) — dashboard doughnut/bar charts; client-side, not covered by `AP-14` |
-| Backend | **Express 5 + TypeScript** (installed: `5.3.0`) | Approved dependencies per `AP-14` (not yet installed): `mongoose`, `zod`, `helmet`, `jose`; `@google/genai` per `AP-17`; existing `express`/`cors`/`dotenv` and dev tooling retained |
+| Backend | **Express 5 + TypeScript** (installed: `5.3.0`) | Approved dependencies per `AP-14` **installed**: `mongoose`, `zod`, `helmet`, `jose`, `mongodb`; `@google/genai` **installed** per `AP-17` (chat endpoint pending); existing `express`/`cors`/`dotenv` and dev tooling retained |
 | Runtime & package manager | **Bun** (declared `bun@1.5.0`) | **All install/run commands use Bun. npm, yarn and pnpm are forbidden.** |
 | Database | **MongoDB** | Mongoose ODM on the Express side (**APPROVED — AP-09**); Better Auth keeps the native driver (AP-01) |
 | Authentication | **Better Auth** (inside Next.js) + **JWT verification on Express via `jose`/JWKS** | **APPROVED — Option A**, see `docs/authentication.md` |
@@ -133,37 +133,37 @@ Details and configuration: `docs/authentication.md`.
 
 | Where | Contents | Rule |
 | --- | --- | --- |
-| `server/.env` | Server secrets and config | Never committed; add `server/.env.example` when implementation starts |
-| `client/.env.local` | `NEXT_PUBLIC_*` values only | Public values only — secrets never go here |
+| `server/.env` | Server secrets and config | Never committed; `server/.env.example` not added yet |
+| `client/.env.local` | Next.js server-side auth vars + `NEXT_PUBLIC_*` values | Only `NEXT_PUBLIC_*` values reach the browser bundle; server-side vars (`BETTER_AUTH_SECRET`, `MONGODB_URI`) stay in Next.js server code |
 | `docs/open-questions.md` | Tracks which variables are still undecided | |
 
-### 5.2 Planned server variables (PROPOSED — extends the existing `src/config/env.ts`)
+### 5.2 Server variables (IMPLEMENTED in `src/config/env.ts` — fail-fast validation)
 
 | Variable | Purpose |
 | --- | --- |
-| `PORT`, `NODE_ENV` | **Already present** in the existing scaffold |
-| `DATABASE_URL` | MongoDB connection string |
+| `PORT`, `NODE_ENV` | Scaffold defaults (`PORT` default `5000`; `8080` in current `server/.env`) |
+| `DATABASE_URL` | MongoDB Atlas connection string (required) |
 | `CORS_ORIGINS` | Comma-separated allow-list (default `http://localhost:3000` in dev) |
-| `BETTER_AUTH_URL` | Next.js origin; JWT issuer/audience |
-| `BETTER_AUTH_JWKS_URL` | `<BETTER_AUTH_URL>/api/auth/jwks` |
-| `WEB_URL` | Frontend origin for payment result redirects |
-| `SSLCOMMERZ_IS_SANDBOX`, `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`, `SSLCOMMERZ_SUCCESS_URL`, `SSLCOMMERZ_FAIL_URL`, `SSLCOMMERZ_CANCEL_URL`, `SSLCOMMERZ_IPN_URL` | Payment gateway (see `docs/external-services.md`) |
-| `GEMINI_API_KEY` | Chatbot (server-side only — **never `NEXT_PUBLIC_`**, `AP-17`) |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Only if the Stripe fallback is ever triggered (`AP-15`) — not needed while SSLCommerz is feasible |
+| `BETTER_AUTH_URL` | Next.js origin; JWT issuer/audience (dev default `http://localhost:3000`) |
+| `BETTER_AUTH_JWKS_URL` | `<BETTER_AUTH_URL>/api/auth/jwks` (derived by default) |
+| `WEB_URL` | Frontend origin for payment result redirects (defaults to `BETTER_AUTH_URL`) |
+| `SSLCOMMERZ_IS_SANDBOX`, `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`, `SSLCOMMERZ_SUCCESS_URL`, `SSLCOMMERZ_FAIL_URL`, `SSLCOMMERZ_CANCEL_URL`, `SSLCOMMERZ_IPN_URL` | Payment gateway (see `docs/external-services.md`); optional at startup, store ID/password currently empty |
+| `GEMINI_API_KEY` | Chatbot (server-side only — **never `NEXT_PUBLIC_`**, `AP-17`); not configured yet |
 
-`env.ts` should be upgraded to the ParcelPro fail-fast validation style (parse, collect issues, `process.exit(1)` on invalid configuration) — **PROPOSED**.
+`STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` are only for the deferred Stripe fallback (`AP-15`). `src/config/env.ts` uses the fail-fast ParcelPro style (parse, collect issues, `process.exit(1)` on invalid configuration).
 
-### 5.3 Planned client variables (PROPOSED)
+### 5.3 Client variables (IMPLEMENTED in `client/.env.local`)
 
 | Variable | Purpose |
 | --- | --- |
-| `NEXT_PUBLIC_API_URL` | Express base URL, e.g. `http://localhost:5000/api/v1` |
-| `NEXT_PUBLIC_BETTER_AUTH_URL` | Better Auth client base URL |
-| `NEXT_PUBLIC_IMAGEBB_API_KEY` | Public ImgBB key for direct browser upload — **not a secret** (`AP-16`) |
+| `NEXT_PUBLIC_BASE_URL` | Better Auth base URL (`client/src/app/lib/auth-client.ts`, currently `http://localhost:3000`) |
+| `NEXT_PUBLIC_API_BASE_URL` | Optional Express base URL for `client/src/lib/api.ts` (defaults to `http://localhost:8080`) |
+| `NEXT_PUBLIC_IMAGEBB_API_KEY` | Public ImgBB key for direct browser upload — **not a secret** (`AP-16`); upload not wired yet |
+| `MONGODB_URI`, `BETTER_AUTH_SECRET` | Next.js server-side auth config (`client/src/app/lib/auth.ts`) — never sent to the browser |
 
 ---
 
-## 6. Development workflow (PROPOSED)
+## 6. Development workflow (APPROVED — active)
 
 ```bash
 # one-time
@@ -171,7 +171,7 @@ bun install                 # in client/ and in server/ — Bun only
 
 # development (two terminals)
 bun run dev                 # client/ → next dev → http://localhost:3000
-bun run dev                 # server/ → nodemon + tsx → http://localhost:5000  (AP-12)
+bun run dev                 # server/ → nodemon + tsx → http://localhost:5000 by default (8080 in current server/.env)  (AP-12)
 
 # quality
 bun run typecheck           # server/ → tsc --noEmit  (script name per existing package.json)

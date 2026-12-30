@@ -14,9 +14,11 @@ import {
     processFail,
     processCancel,
     processIpn,
+    processStripeWebhook,
     type CallbackResult,
 } from "./payment.service.js";
 import { verifyCallbackSignature } from "../../config/sslcommerz.js";
+import { constructStripeEvent } from "../../config/stripe.js";
 import type { InitBody, PaymentPageQueryInput, TranIdParam } from "./payment.validation.js";
 
 // ---------------------------------------------------------------------------
@@ -221,6 +223,27 @@ const sslcommerzIpn = catchAsync(async (req: Request, res: Response): Promise<vo
     });
 });
 
+// ---------------------------------------------------------------------------
+// Stripe webhook — PUBLIC (no JWT), raw body preserved by express.raw in
+// app.ts so the signature can be verified against the exact bytes Stripe sent.
+// ---------------------------------------------------------------------------
+const stripeWebhook = catchAsync(async (req: Request, res: Response): Promise<void> => {
+    const signature = req.headers["stripe-signature"];
+    if (typeof signature !== "string" || !signature) {
+        throw new AppError(400, "Missing Stripe signature", ERROR_CODES.VALIDATION_ERROR);
+    }
+    const rawBody = Buffer.isBuffer(req.body)
+        ? req.body
+        : Buffer.from(typeof req.body === "string" ? req.body : "");
+    const event = await constructStripeEvent(rawBody, signature);
+    const result = await processStripeWebhook(event);
+    sendResponse(res, {
+        statusCode: 200,
+        message: "Webhook processed",
+        data: { outcome: result.kind, status: result.status },
+    });
+});
+
 export const PaymentController = {
     init,
     listMine,
@@ -230,4 +253,5 @@ export const PaymentController = {
     sslcommerzFail,
     sslcommerzCancel,
     sslcommerzIpn,
+    stripeWebhook,
 };

@@ -42,6 +42,10 @@ router.post("/sslcommerz/fail", PaymentController.sslcommerzFail);
 router.post("/sslcommerz/cancel", PaymentController.sslcommerzCancel);
 router.post("/sslcommerz/ipn", PaymentController.sslcommerzIpn);
 
+// Stripe webhook — PUBLIC; the raw body is preserved by express.raw in app.ts
+// before express.json, and authenticity comes solely from the signature check.
+router.post("/webhook/stripe", PaymentController.stripeWebhook);
+
 // Admin listing (GET /payments — Ad, docs/api-design.md §7.4) mounted on
 // the same /payments prefix so the registry keeps a single entry.
 router.use(PaymentAdminRoutes);
