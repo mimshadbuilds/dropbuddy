@@ -6,10 +6,10 @@
 | Project | DropBuddy — blood donation platform |
 | Base path | `/api/v1` (APPROVED — `AP-11`) |
 | Architecture reference | [NS-Sheam/parcel-pro](https://github.com/NS-Sheam/parcel-pro) (`docs/api-design.md`) |
-| Status | **APPROVED — Stage 2 frozen (22 December 2026)** — no endpoints implemented |
+| Status | **APPROVED — Stage 2 decisions frozen (22 December 2026)**; §7.1–§7.5 endpoints implemented, `POST /chat` (§7.6) pending |
 | Companion documents | `docs/backend-architecture.md`, `docs/authentication.md`, `docs/database-design.md`, `docs/external-services.md`, `docs/open-questions.md` |
 
-> This document defines the cross-cutting API conventions. Endpoint contracts follow in §7. All rules are design only — the Express app currently serves a single root `GET /` (see `docs/requirements.md` §5.2). Auth endpoints live in Next.js under `/api/auth/*` and are **not** part of this API surface (`docs/authentication.md`).
+> This document defines the cross-cutting API conventions. Endpoint contracts follow in §7. The Express app mounts `/api/v1` with the §7.1–§7.5 modules (`/health`, `/auth`, `/requests`, `/payments`, `/admin/users`); `POST /chat` (§7.6) has no server endpoint yet. `/locations/*` and `/donors/search` are also mounted (used by the client forms/search clone) but their contracts are not formalised below. Auth endpoints live in Next.js under `/api/auth/*` and are **not** part of this API surface (`docs/authentication.md`).
 
 ---
 
@@ -139,7 +139,7 @@ authenticate → authorizeRoles(...roles) → validateRequest({ params/query/bod
 
 ---
 
-## 7. Endpoint contracts (PROPOSED)
+## 7. Endpoint contracts (APPROVED — implemented except `POST /chat`)
 
 Roles: `A` = any authenticated user (all roles), `D` = donor, `V` = volunteer, `Ad` = admin, `P` = public. No ⚠ items remain — all formerly pending (`Q-DEC-17`) decisions are resolved under `AP-24`. Confirmation/ownership access follows the approved `AP-08` rules.
 
@@ -175,14 +175,14 @@ Roles: `A` = any authenticated user (all roles), `D` = donor, `V` = volunteer, `
 
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
-| `POST` | `/payments/init` | A | Create `initiated` record + active gateway session (Stripe when configured, otherwise SSLCommerz) → `{ gatewayUrl, tranId }` — **authentication required**; guests may view the funding page but cannot contribute (`AP-24`) |
+| `POST` | `/payments/init` | A | Create `initiated` record + active gateway session → `{ gatewayUrl, tranId }` — **authentication required**; guests may view the funding page but cannot contribute (`AP-24`) |
 | `GET` | `/payments/me` | A | Own payment history |
 | `GET` | `/payments` | Ad | All records (admin) |
-| `GET` | `/payments/verify/:tranId` | A | Re-validation / current status |
-| `POST` | `/webhook/stripe` | P (signature-verified) | Stripe Checkout webhook — raw JSON body verified with `STRIPE_WEBHOOK_SECRET`; idempotent status updates |
+| `GET` | `/payments/verify/:tranId` | A | Re-validation / current status (gateway-aware; self-scoped) |
 | `POST` | `/payments/sslcommerz/success` \| `fail` \| `cancel` \| `ipn` | Gateway (urlencoded) | Server-side validation, idempotent update, `303` redirect to client result pages |
+| `POST` | `/api/v1/payments/webhook/stripe` | Gateway (signed JSON) | Stripe Checkout webhook — exact raw body verified with `STRIPE_WEBHOOK_SECRET`, conditional/idempotent status updates |
 
-Stripe endpoints are **deferred**: Stripe is only a fallback if SSLCommerz proves infeasible (`AP-15`). If ever triggered, its endpoints implement the common payment-provider interface and are documented at that point.
+**Active gateway selection:** `getActivePaymentGateway()` selects **Stripe** when both `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are configured, otherwise **SSLCommerz**. The chosen gateway is stored per record (`payments.gateway`), and `GET /payments/verify/:tranId` reconciles through that record's gateway. All existing SSLCommerz callbacks and verification remain intact. (`AP-15` policy is unchanged: Stripe is the temporary active provider per owner request; SSLCommerz remains the approved alternative.)
 
 ### 7.5 Admin users (`/admin/users`)
 
@@ -199,7 +199,7 @@ No endpoint creates an admin (BR-02); bootstrap via the one-time script approved
 
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
-| `POST` | `/chat` | A — **authentication required (`AP-24`)** | Gemini-backed Q&A; **unauthenticated requests rejected by the backend**; no public chatbot access; Gemini credentials server-side; body = message + short history; rate limiting not yet approved (`AP-14` excludes `express-rate-limit`) |
+| `POST` | `/chat` | A — **authentication required (`AP-24`)** | Gemini-backed Q&A; **unauthenticated requests rejected by the backend**; no public chatbot access; Gemini credentials server-side; body = message + short history; rate limiting not yet approved (`AP-14` excludes `express-rate-limit`). **Not yet implemented** — the client chatbot is currently a static clone |
 
 ### 7.7 Not part of this API
 

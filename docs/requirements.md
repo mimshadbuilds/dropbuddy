@@ -7,10 +7,10 @@
 | Source of truth | The approved assignment requirements (business rules in §3) |
 | Architecture reference | [NS-Sheam/parcel-pro](https://github.com/NS-Sheam/parcel-pro) (structure and conventions only — no courier-specific content) |
 | Prepared | 21 December 2026 |
-| Status | **APPROVED — Stage 2 frozen (22 December 2026)** — approved baseline; business rules are settled; all features remain UNIMPLEMENTED |
+| Status | **APPROVED — Stage 2 decisions frozen (22 December 2026)** — approved baseline and business rules; implementation in progress |
 | Companion documents | `docs/system-architecture.md`, `docs/backend-architecture.md`, `docs/frontend-architecture.md`, `docs/authentication.md`, `docs/database-design.md`, `docs/api-design.md`, `docs/external-services.md`, `docs/open-questions.md` |
 
-> This document records what DropBuddy is and the business rules that govern it. The assignment requirements are the source of truth for business rules; ParcelPro is the source of truth for architecture and documentation conventions only. Nothing in this document describes implemented functionality — the repository currently contains only the starter scaffold described in §5.
+> This document records what DropBuddy is and the business rules that govern it. The assignment requirements are the source of truth for business rules; ParcelPro is the source of truth for architecture and documentation conventions only. §5 is the **historical Stage 2 starter-scaffold inventory (21 December 2026)**; current implementation state is in `docs/frontend-architecture.md` §5.1 and `docs/backend-architecture.md` §1–§3.
 
 ---
 
@@ -127,9 +127,9 @@ Blog/CMS content, notifications (email/SMS/push), volunteer application workflow
 
 ---
 
-## 5. Existing repository state (accurate as of 21 December 2026)
+## 5. Historical Stage 2 repository state (21 December 2026)
 
-The project is a **starter scaffold only**. This is the complete inventory:
+The tables below record the **starter scaffold at the end of architecture planning** (not the current state). Current implementation: Express modules and Mongoose models are active (`docs/backend-architecture.md`), the client has all Stitch page clones plus wired auth/profile/funding/payment flows (`docs/frontend-architecture.md` §5.1), and `server/index.ts` was removed under `AP-21`.
 
 ### 5.1 `client/` — create-next-app scaffold
 
