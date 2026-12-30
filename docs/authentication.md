@@ -35,16 +35,29 @@ Consequences: Express never sees passwords, never issues or stores sessions, and
 ```text
 client/ (Next.js)                          server/ (Express)
 ─────────────────                          ─────────────────
-lib/auth.ts                                middlewares/authenticate.ts
+app/lib/auth.ts                            middlewares/authenticate.ts
   betterAuth({                               jose.createRemoteJWKSet(
     database: mongo adapter,                   BETTER_AUTH_JWKS_URL)
-    plugins: [jwt, bearer, nextCookies],     + jwtVerify(issuer, audience)
-    user.additionalFields: role, status        → User.findById(payload.sub)
-  })                                          → req.user
-app/api/auth/[...all]/route.ts             middlewares/authorizeRoles.ts
-  toNextJsHandler(auth)                      deny-by-default role guard
+    plugins: [jwt({                          + jwtVerify(issuer, audience)
+      sessionCookieCache: true                 → User.findById(payload.sub)
+    })],                                       → req.user
+    session.cookieCache: {                 middlewares/authorizeRoles.ts
+      enabled: true, strategy: 'jwt',        deny-by-default role guard
+      maxAge: 7 * 24 * 60 * 60
+    },
+    user.additionalFields:
+      role, status, district, upazila,
+      bloodGroup
+  })
+app/api/auth/[...all]/route.ts
+  toNextJsHandler(auth)
 app/lib/auth-client.ts
-  createAuthClient({ plugins: [jwtClient] })
+  createAuthClient({
+    plugins: [
+      inferAdditionalFields<typeof auth>(),
+      jwtClient()
+    ]
+  })
   getAuthJwtToken() → authClient.token()
 lib/api.ts
   attaches Authorization: Bearer <jwt>
@@ -60,41 +73,74 @@ Configuration follows the ParcelPro reference (`web/lib/auth.ts`) and Better Aut
 
 ```ts
 import { betterAuth } from "better-auth";
-import { nextCookies } from "better-auth/next-js";
-import { bearer, jwt } from "better-auth/plugins";
-import { mongodbAdapter } from "@better-auth/mongo-adapter";     // V-1 resolved
+import { MongoClient } from "mongodb";
+import { mongodbAdapter } from "@better-auth/mongo-adapter";
+import { jwt } from "better-auth/plugins";
+
+const client = new MongoClient(process.env.MONGODB_URI as string);
+const db = client.db("dropbuddyDB");
 
 export const auth = betterAuth({
-  appName: "DropBuddy",
-  secret: process.env.BETTER_AUTH_SECRET,
-  baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
-  trustedOrigins: [baseURL],
-  database: mongodbAdapter(db, { client, usePlural: true }),      // V-1 resolved
   emailAndPassword: {
     enabled: true,
-    minPasswordLength: 8,           // matches ParcelPro
-    autoSignIn: false,              // sign-up creates no session → user signs in on /login
+    // Sign-up never creates a session — the user is sent to /login to sign in.
+    autoSignIn: false,
   },
+
   user: {
     additionalFields: {
-      role:   { defaultValue: "donor",   input: false },   // BR-01: never client-settable
-      status: { defaultValue: "active",  input: false },
-      // bloodGroup, district, etc. added when the data model is implemented (AP-18)
+      role: {
+        type: ["donor", "volunteer", "admin"],
+        input: false,
+        defaultValue: "donor",
+      },
+      // Server-controlled (BR-01): registrations are always `active`;
+      // `blocked` only via the admin block/unblock endpoint.
+      status: {
+        type: "string",
+        input: false,
+        defaultValue: "active",
+      },
+      district: {
+        type: "string",
+        input: true,
+        required: true,
+      },
+      upazila: {
+        type: "string",
+        input: true,
+        required: true,
+      },
+      // Lowercase enum values (AP-18); required at sign-up.
+      bloodGroup: {
+        type: "string",
+        input: true,
+        required: true,
+      },
     },
   },
-  session: {
-    cookieCache: { enabled: false },  // ParcelPro explicitly disables caching so
-                                      // role/status changes apply immediately
-  },
+
   plugins: [
-    jwt({ /* exp default 15m; definePayload if custom claims are needed */ }),
-    bearer(),
-    nextCookies(),                    // must be last plugin
+    jwt({ sessionCookieCache: true }),
   ],
+  session: {
+    cookieCache: {
+      enabled: true,
+      strategy: "jwt",
+      maxAge: 7 * 24 * 60 * 60, // 7 days
+    },
+  },
+
+  database: mongodbAdapter(db, {
+    client,
+    // usePlural: true → Better Auth stores users in the shared `users`
+    // collection the Express backend reads (V-1).
+    usePlural: true,
+  }),
 });
 ```
 
-**Verification point V-1 — MongoDB adapter import (resolved).** The installed Better Auth 1.7.x uses the separate `@better-auth/mongo-adapter` package; `client/src/app/lib/auth.ts` imports `mongodbAdapter` from there and calls `mongodbAdapter(db, { client, usePlural: true })` against the shared `dropbuddyDB` database. The snippet above is the approved design shape; the implemented `client/src/app/lib/auth.ts` uses **only** `jwt({ sessionCookieCache: true })` (no `bearer()`/`nextCookies()`), `cookieCache: { enabled: true, strategy: 'jwt', maxAge: 7 days }`, and `user.additionalFields` for `role`, `status`, `district`, `upazila` and `bloodGroup` (the last three required at sign-up, AP-18).
+**Verification point V-1 — MongoDB adapter import (resolved).** The installed Better Auth 1.7.x uses the separate `@better-auth/mongo-adapter` package; `client/src/app/lib/auth.ts` imports `mongodbAdapter` from there and calls `mongodbAdapter(db, { client, usePlural: true })` against the shared `dropbuddyDB` database. Note that `bearer()` and `nextCookies()` are not used in `client/src/app/lib/auth.ts`; the client obtains a JWKS-verifiable JWT explicitly via `authClient.token()` (`getAuthJwtToken()`).
 
 ### 3.2 Next.js route handler (APPROVED pattern — implemented)
 
@@ -168,10 +214,10 @@ ParcelPro rejects any non-`ACTIVE` session inside `authenticate` (ParcelPro's up
 | --- | --- |
 | JWT | Identity only, ≤15 minutes |
 | `authenticate` live user read | Role/status are current **on every API request** — a promotion or block takes effect on the next request |
-| `session.cookieCache` disabled | Server-side session checks in Next.js also read current data |
+| `session.cookieCache` enabled (`strategy: 'jwt'`, `maxAge: 7 * 24 * 60 * 60`) | Next.js caches the session in a signed JWT cookie for up to 7 days (`jwt({ sessionCookieCache: true })`) |
 | `requireRole()` layouts | Read the live user from MongoDB, not a cached payload |
 
-Admin actions (promote, block) therefore propagate immediately to Express authorization; only the Next.js UI shell could lag for the current page load.
+Admin actions (promote, block) therefore propagate immediately to Express authorization (via the live MongoDB read in `authenticate`); only the Next.js cookie-cached session UI could lag until the session is refreshed.
 
 ---
 
@@ -181,6 +227,7 @@ Admin actions (promote, block) therefore propagate immediately to Express author
 
 - Only Better Auth's `sign-up` endpoint is exposed (via `app/api/auth/[...all]`).
 - `role` and `status` are declared as `additionalFields` with `input: false` and server-side defaults (`donor`, `active`) — **the payload can never set them** (ParcelPro `CONF` pattern).
+- `district`, `upazila`, and `bloodGroup` (lowercase enum per `AP-18`) are declared as `additionalFields` with `input: true` and `required: true`, so Better Auth requires them in the sign-up payload and stores them on the shared `users` collection.
 - Any attempt to pass `role` in the sign-up body is ignored by Better Auth's schema handling.
 
 ### 6.2 Admin creation → manual (BR-02)

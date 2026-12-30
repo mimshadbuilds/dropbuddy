@@ -103,14 +103,17 @@ const moduleRoutes: ModuleRoute[] = [
 
 ### 4.1 Application level (`app.ts`)
 
-1. `cors({ origin: CORS_ORIGINS allow-list, credentials, explicit headers })` — replaces the current open `cors()`
-2. `express.json({ limit: '100kb' })` — **existing**
-3. `express.urlencoded({ extended: true, limit: '100kb' })` — **existing, required for SSLCommerz callbacks**
-4. `app.use('/api/v1', router)`
-5. `notFoundHandler` — 404 envelope for unmatched paths
-6. `globalErrorHandler` — centralized error formatter
+1. `helmet()` — security headers, registered before CORS
+2. `cors(corsOptions)` — strict `CORS_ORIGINS` allow-list from validated env (no wildcard; non-browser requests with no `Origin` header allowed; credentials and explicit methods/headers)
+3. `app.use('/api/v1/payments/webhook/stripe', express.raw({ type: 'application/json', limit: '100kb' }))` — **route-specific raw-body parser only** for the Stripe webhook, preserving the exact raw JSON bytes for signature verification before the general JSON parser runs; other routes are unaffected
+4. `express.json({ limit: '100kb' })` — general JSON body parser
+5. `express.urlencoded({ extended: true, limit: '100kb' })` — general URL-encoded body parser, preserved for SSLCommerz callbacks
+6. Root `GET /` — health response in the approved success envelope
+7. `app.use('/api/v1', apiV1Router)` — API router mounted at `/api/v1`
+8. `notFoundHandler` — 404 envelope for unmatched paths
+9. `globalErrorHandler` — centralized error formatter
 
-Hardening from ParcelPro: **`helmet` is APPROVED (`AP-14`)** — add it to the pipeline of §4.1. `requestId` (hand-written middleware, no package), rate limiting (**`express-rate-limit` explicitly excluded by `AP-14`**) and structured logging remain **unapproved**.
+`requestId` (hand-written middleware, no package), rate limiting (**`express-rate-limit` explicitly excluded by `AP-14`**) and structured logging remain **unapproved**.
 
 ### 4.2 Route level (standard chain)
 

@@ -119,14 +119,17 @@ Paginated lists add `pagination`:
 
 ### 6.1 Application order (`app.ts`)
 
-1. `cors` — strict `CORS_ORIGINS` allow-list from env (replaces the current open `cors()`), explicit methods/headers
-2. `express.json({ limit: '100kb' })` — **exists**
-3. `express.urlencoded({ extended: true, limit: '100kb' })` — **exists; required for SSLCommerz callbacks**
-4. `app.use('/api/v1', router)`
-5. `notFoundHandler` — 404 envelope for unmatched paths
-6. `globalErrorHandler` — centralized formatter (`docs/backend-architecture.md` §5)
+1. `helmet()` — security headers, registered before CORS
+2. `cors(corsOptions)` — strict `CORS_ORIGINS` allow-list from env with credentials and explicit methods/headers
+3. `app.use('/api/v1/payments/webhook/stripe', express.raw({ type: 'application/json', limit: '100kb' }))` — **route-specific raw-body parser only** for the Stripe webhook, preserving exact bytes for signature verification before the general JSON parser; other routes are unaffected
+4. `express.json({ limit: '100kb' })` — general JSON parser
+5. `express.urlencoded({ extended: true, limit: '100kb' })` — general URL-encoded parser, preserved for SSLCommerz callbacks
+6. Root `GET /` — health response in the approved success envelope
+7. `app.use('/api/v1', apiV1Router)` — API router mounted at `/api/v1`
+8. `notFoundHandler` — 404 envelope for unmatched paths
+9. `globalErrorHandler` — centralized formatter (`docs/backend-architecture.md` §5)
 
-`helmet` is **APPROVED (`AP-14`)**; `requestId`, rate limiting (`express-rate-limit` excluded by `AP-14`) and structured logging with secret redaction remain unapproved.
+`requestId`, rate limiting (`express-rate-limit` excluded by `AP-14`) and structured logging with secret redaction remain unapproved.
 
 ### 6.2 Route-level chain
 
@@ -180,7 +183,7 @@ Roles: `A` = any authenticated user (all roles), `D` = donor, `V` = volunteer, `
 | `GET` | `/payments` | Ad | All records (admin) |
 | `GET` | `/payments/verify/:tranId` | A | Re-validation / current status (gateway-aware; self-scoped) |
 | `POST` | `/payments/sslcommerz/success` \| `fail` \| `cancel` \| `ipn` | Gateway (urlencoded) | Server-side validation, idempotent update, `303` redirect to client result pages |
-| `POST` | `/api/v1/payments/webhook/stripe` | Gateway (signed JSON) | Stripe Checkout webhook — exact raw body verified with `STRIPE_WEBHOOK_SECRET`, conditional/idempotent status updates |
+| `POST` | `/payments/webhook/stripe` | Gateway (signed JSON) | Full URL: `POST /api/v1/payments/webhook/stripe` — Stripe Checkout webhook; exact raw body verified with `STRIPE_WEBHOOK_SECRET`, conditional/idempotent status updates |
 
 **Active gateway selection:** `getActivePaymentGateway()` selects **Stripe** when both `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are configured, otherwise **SSLCommerz**. The chosen gateway is stored per record (`payments.gateway`), and `GET /payments/verify/:tranId` reconciles through that record's gateway. All existing SSLCommerz callbacks and verification remain intact. (`AP-15` policy is unchanged: Stripe is the temporary active provider per owner request; SSLCommerz remains the approved alternative.)
 
