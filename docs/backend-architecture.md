@@ -185,7 +185,9 @@ findOneAndUpdate(
 
 ### 6.4 Funding / payments (summary)
 
-Full flow in `docs/external-services.md` §3: create pending `payments` record → SSLCommerz session → gateway redirect → server-to-server validation (`val_id`) → conditional, idempotent status update. Funding totals derive only from `success` records. **Contributions require an authenticated user (`AP-24`):** `payments.userId` is required and non-null; guests may view the funding page but cannot initiate contributions. **Provider policy per `AP-15`:** SSLCommerz is primary; Stripe only if SSLCommerz proves infeasible; business logic goes through a **common payment-provider interface** so no gateway-specific types leak into services.
+Full flow in `docs/external-services.md` §3: create pending `payments` record → active gateway session → gateway redirect → server-side validation/webhook → conditional, idempotent status update. Funding totals derive only from `success` records. **Contributions require an authenticated user (`AP-24`):** `payments.userId` is required and non-null; guests may view the funding page but cannot initiate contributions. **Provider policy per `AP-15`:** SSLCommerz is primary; Stripe only if SSLCommerz proves infeasible; business logic goes through a **common payment-provider interface** so no gateway-specific types leak into services.
+
+**Implementation status (`AP-15` policy unchanged):** Stripe is currently the temporary active payment gateway when both `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are configured; otherwise, the backend selects SSLCommerz. The selected gateway is stored on each payment record (`payments.gateway`), verification (`GET /payments/verify/:tranId`) reconciles through that record's gateway, and the existing SSLCommerz integration remains intact.
 
 ---
 
