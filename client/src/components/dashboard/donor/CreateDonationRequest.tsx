@@ -3,13 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ArrowLeft, Check, Send } from "lucide-react";
+import { ArrowLeft, Check, Loader2, Send } from "lucide-react";
+import { useSession } from "@/app/lib/auth-client";
+import { ApiError, apiRequest } from "@/lib/api";
 import { DISTRICTS, UPAZILA_MAP } from "@/lib/locations";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 const REQUIRED_FIELDS = [
     "recipient-name",
+    "recipient-phone",
     "blood-group",
     "recipient-district",
     "recipient-upazila",
@@ -22,6 +25,7 @@ const REQUIRED_FIELDS = [
 
 const EMPTY_VALUES: Record<string, string> = {
     "recipient-name": "",
+    "recipient-phone": "",
     "blood-group": "",
     "recipient-district": "",
     "recipient-upazila": "",
@@ -43,11 +47,23 @@ function FieldLabel({ htmlFor, children }: { htmlFor: string; children: React.Re
     );
 }
 
+interface CreatedDonationRequest {
+    _id: string;
+    recipientName: string;
+    bloodGroup: string;
+    status: string;
+}
+
 export function CreateDonationRequest() {
+    const { data: session } = useSession();
     const [values, setValues] = useState<Record<string, string>>(EMPTY_VALUES);
     const [errors, setErrors] = useState<string[]>([]);
+    const [submitting, setSubmitting] = useState(false);
     const [created, setCreated] = useState<{ recipient: string; bloodGroup: string } | null>(null);
     const bannerRef = useRef<HTMLDivElement>(null);
+
+    const requesterName = session?.user?.name ?? "";
+    const requesterEmail = session?.user?.email ?? "";
 
     const upazilaOptions = values["recipient-district"] ? UPAZILA_MAP[values["recipient-district"]] ?? [] : [];
     const messageLength = values["request-message"].length;
@@ -67,8 +83,10 @@ export function CreateDonationRequest() {
         setErrors((prev) => prev.filter((field) => field !== "recipient-district" && field !== "recipient-upazila"));
     }
 
-    function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (submitting) return;
+
         const invalid = REQUIRED_FIELDS.filter((id) => values[id].trim() === "");
         setErrors(invalid);
 
@@ -78,10 +96,49 @@ export function CreateDonationRequest() {
             return;
         }
 
-        const recipient = values["recipient-name"].trim();
-        const bloodGroup = values["blood-group"];
-        setCreated({ recipient, bloodGroup });
-        toast.success(`Request for ${recipient} (${bloodGroup}) has been saved with Pending status.`);
+        const dateValue = new Date(`${values["donation-date"]}T${values["donation-time"]}`);
+        if (Number.isNaN(dateValue.getTime())) {
+            setErrors(["donation-date", "donation-time"]);
+            setCreated(null);
+            toast.error("Please select a valid donation date and time.");
+            document.getElementById("donation-date")?.focus();
+            return;
+        }
+
+        const payload = {
+            recipientName: values["recipient-name"].trim(),
+            recipientPhone: values["recipient-phone"].trim(),
+            bloodGroup: values["blood-group"],
+            hospital: values["hospital-name"].trim(),
+            address: values["full-address"].trim(),
+            district: values["recipient-district"],
+            upazila: values["recipient-upazila"],
+            donationDate: dateValue.toISOString(),
+            message: values["request-message"].trim(),
+        };
+
+        setSubmitting(true);
+        setCreated(null);
+        try {
+            const data = await apiRequest<CreatedDonationRequest>("/api/v1/requests", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+            setCreated({ recipient: data.recipientName, bloodGroup: data.bloodGroup });
+            toast.success(`Request for ${data.recipientName} (${data.bloodGroup}) has been saved with Pending status.`);
+        } catch (err) {
+            let message = err instanceof Error ? err.message : "Could not create donation request.";
+            if (err instanceof ApiError && Array.isArray(err.details) && err.details.length > 0) {
+                const first = err.details[0] as { message?: string } | undefined;
+                if (first?.message) {
+                    message = first.message;
+                }
+            }
+            toast.error(message);
+        } finally {
+            setSubmitting(false);
+        }
     }
 
     function borderClass(id: string) {
@@ -157,7 +214,8 @@ export function CreateDonationRequest() {
                                 id="requester-name"
                                 name="requesterName"
                                 type="text"
-                                value="Nadia Rahman"
+                                value={requesterName}
+                                placeholder="Signed-in user"
                                 readOnly
                                 className={`${INPUT_CLASS} bg-surface-container-low text-on-surface-variant cursor-not-allowed`}
                             />
@@ -169,7 +227,8 @@ export function CreateDonationRequest() {
                                 id="requester-email"
                                 name="requesterEmail"
                                 type="email"
-                                value="nadia@dropbuddy.org"
+                                value={requesterEmail}
+                                placeholder="Signed-in user email"
                                 readOnly
                                 className={`${INPUT_CLASS} bg-surface-container-low text-on-surface-variant cursor-not-allowed`}
                             />
@@ -256,6 +315,22 @@ export function CreateDonationRequest() {
                                 ))}
                             </select>
                             {errorText("recipient-upazila", "Please select an upazila.")}
+                        </div>
+
+                        <div className="flex flex-col gap-1.5 sm:col-span-2">
+                            <FieldLabel htmlFor="recipient-phone">Recipient Phone</FieldLabel>
+                            <input
+                                id="recipient-phone"
+                                name="recipientPhone"
+                                type="tel"
+                                placeholder="e.g., 01712345678"
+                                required
+                                aria-invalid={errors.includes("recipient-phone") || undefined}
+                                value={values["recipient-phone"]}
+                                onChange={(event) => update("recipient-phone", event.target.value)}
+                                className={`${INPUT_CLASS} ${PLACEHOLDER_CLASS} ${borderClass("recipient-phone")}`}
+                            />
+                            {errorText("recipient-phone", "Please enter the recipient's phone number.")}
                         </div>
                     </div>
                 </section>
@@ -369,10 +444,15 @@ export function CreateDonationRequest() {
 
                     <button
                         type="submit"
-                        className="min-h-[44px] px-6 py-2.5 rounded bg-primary hover:bg-primary-container text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-2 transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        disabled={submitting}
+                        className="min-h-[44px] px-6 py-2.5 rounded bg-primary hover:bg-primary-container text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-2 transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
                     >
-                        <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>Submit Donation Request</span>
+                        {submitting ? (
+                            <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
+                        ) : (
+                            <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        )}
+                        <span>{submitting ? "Submitting..." : "Submit Donation Request"}</span>
                     </button>
                 </div>
             </form>
