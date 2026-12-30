@@ -67,6 +67,27 @@ const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 const PAGE_SIZE = 5;
 
+// Compact pagination window: at most `maxVisible` page-number buttons, with
+// "…" entries for skipped ranges (first/last are always shown).
+function pageWindow(currentPage: number, totalPages: number, maxVisible = 5): (number | "…")[] {
+    if (totalPages <= maxVisible) {
+        return Array.from({ length: totalPages }, (_, index) => index + 1);
+    }
+    const items: (number | "…")[] = [1];
+    const middleCount = maxVisible - 2;
+    let start = Math.max(2, currentPage - middleCount + 1);
+    let end = Math.min(totalPages - 1, start + middleCount - 1);
+    if (end - start + 1 < middleCount) {
+        start = Math.max(2, totalPages - middleCount);
+        end = Math.min(totalPages - 1, start + middleCount - 1);
+    }
+    if (start > 2) items.push("…");
+    for (let page = start; page <= end; page++) items.push(page);
+    if (end < totalPages - 1) items.push("…");
+    items.push(totalPages);
+    return items;
+}
+
 function mapRequest(item: BackendDonationRequest): DonationRequest {
     const formatted = formatDateTime(item.donationDate);
     const [datePart = formatted, timePart = ""] = formatted.split(" • ");
@@ -523,7 +544,17 @@ export function AdminAllBloodRequests() {
                                     <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                                     <span>Prev</span>
                                 </button>
-                                {Array.from({ length: totalPages }, (_, index) => index + 1).map((value) => {
+                                {pageWindow(currentPage, totalPages).map((value) => {
+                                    if (value === "…") {
+                                        return (
+                                            <span
+                                                key="ellipsis"
+                                                className="min-h-[38px] min-w-[38px] px-3 py-1.5 rounded border font-label text-label-sm text-on-surface-variant tabular-nums"
+                                            >
+                                                …
+                                            </span>
+                                        );
+                                    }
                                     const isCurrent = value === currentPage;
                                     return (
                                         <button
