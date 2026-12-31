@@ -257,7 +257,7 @@ export function VolunteerAllBloodRequests() {
         const items: ActionItem[] = [{ label: "View", icon: Eye, href: `/donation-requests/${request.id}` }];
         if (request.status === "pending") {
             // A volunteer cannot confirm their own request (BR: confirm never one's own request).
-            if (request.requesterId !== currentUserId) {
+            if (currentUserId && request.requesterId !== currentUserId) {
                 items.push({ label: "Mark In Progress", icon: Play, onClick: () => setPendingChange({ id: request.id, nextStatus: "inprogress" }) });
             }
         }
@@ -538,6 +538,7 @@ export function VolunteerAllBloodRequests() {
                         <div className="flex items-center justify-end gap-3">
                             <button
                                 type="button"
+                                disabled={submitting}
                                 onClick={() => setPendingChange(null)}
                                 className="min-h-[40px] px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change"
                             >
