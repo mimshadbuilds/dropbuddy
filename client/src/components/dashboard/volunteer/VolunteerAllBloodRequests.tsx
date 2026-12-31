@@ -4,21 +4,47 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
+    AlertCircle,
     Check,
     CheckCircle2,
     ChevronLeft,
     ChevronRight,
     Eye,
     FilterX,
+    Loader2,
     Play,
+    RefreshCw,
     X,
     XCircle,
 } from "lucide-react";
+import { useSession } from "@/app/lib/auth-client";
+import { apiRequest, apiRequestPaginated } from "@/lib/api";
+import { formatDateTime } from "@/lib/format";
 import { StatusBadge, type RequestStatus } from "../donor/StatusBadge";
 import { ActionsMenu, type ActionItem } from "../ActionsMenu";
 
+type BackendDonationRequest = {
+    _id: string;
+    requesterId: string;
+    recipientName: string;
+    recipientPhone: string;
+    bloodGroup: string;
+    hospital: string;
+    address: string;
+    district: string;
+    upazila: string;
+    donationDate: string;
+    message: string | null;
+    status: RequestStatus;
+    confirmedById: string | null;
+    confirmedAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+};
+
 type DonationRequest = {
     id: string;
+    requesterId: string;
     recipient: string;
     hospital: string;
     district: string;
@@ -29,24 +55,15 @@ type DonationRequest = {
     status: RequestStatus;
 };
 
-const INITIAL_REQUESTS: DonationRequest[] = [
-    { id: "req-1", recipient: "Tariqul Hasan", hospital: "Square Hospital", district: "Dhaka", upazila: "Dhanmondi", bloodGroup: "A+", date: "Dec 23, 2026", time: "10:30 AM", status: "inprogress" },
-    { id: "req-2", recipient: "Mehedi Hasan", hospital: "Chattogram Medical College", district: "Chattogram", upazila: "Panchlaish", bloodGroup: "O+", date: "Dec 24, 2026", time: "02:00 PM", status: "pending" },
-    { id: "req-3", recipient: "Nusrat Jahan", hospital: "Evercare Hospital", district: "Dhaka", upazila: "Bashundhara", bloodGroup: "AB+", date: "Dec 25, 2026", time: "11:15 AM", status: "inprogress" },
-    { id: "req-4", recipient: "Salma Akter", hospital: "Sylhet MAG Osmani Medical", district: "Sylhet", upazila: "Zindabazar", bloodGroup: "B+", date: "Dec 19, 2026", time: "09:00 AM", status: "done" },
-    { id: "req-5", recipient: "Kamrul Islam", hospital: "Rajshahi Medical College", district: "Rajshahi", upazila: "Boalia", bloodGroup: "O-", date: "Dec 26, 2026", time: "04:00 PM", status: "pending" },
-    { id: "req-6", recipient: "Sadia Afrin", hospital: "Khulna City Medical", district: "Khulna", upazila: "Sonadanga", bloodGroup: "A-", date: "Dec 15, 2026", time: "01:30 PM", status: "done" },
-    { id: "req-7", recipient: "Mahmudul Haque", hospital: "Sher-e-Bangla Medical", district: "Barishal", upazila: "Kotwali", bloodGroup: "B-", date: "Dec 12, 2026", time: "08:45 AM", status: "canceled" },
-    { id: "req-8", recipient: "Arifur Rahman", hospital: "United Hospital", district: "Dhaka", upazila: "Gulshan", bloodGroup: "O+", date: "Dec 27, 2026", time: "03:15 PM", status: "pending" },
-];
-
-const FILTERS: { key: string; label: string }[] = [
+const FILTERS = [
     { key: "all", label: "All" },
     { key: "pending", label: "Pending" },
     { key: "inprogress", label: "In Progress" },
     { key: "done", label: "Done" },
     { key: "canceled", label: "Canceled" },
-];
+] as const;
+
+type FilterKey = (typeof FILTERS)[number]["key"];
 
 const PAGE_SIZE = 5;
 
@@ -57,65 +74,196 @@ function statusLabel(status: RequestStatus) {
     return "Pending";
 }
 
-export function VolunteerAllBloodRequests() {
-    const [requests, setRequests] = useState<DonationRequest[]>(INITIAL_REQUESTS);
-    const [activeFilter, setActiveFilter] = useState("all");
-    const [currentPage, setCurrentPage] = useState(1);
-    const [pendingChange, setPendingChange] = useState<{ id: string; nextStatus: RequestStatus } | null>(null);
-    const [feedback, setFeedback] = useState<string | null>(null);
+function mapRequest(item: BackendDonationRequest): DonationRequest {
+    const formatted = formatDateTime(item.donationDate);
+    const [datePart = formatted, timePart = ""] = formatted.split(" • ");
+    return {
+        id: item._id,
+        requesterId: item.requesterId,
+        recipient: item.recipientName,
+        hospital: item.hospital,
+        district: item.district,
+        upazila: item.upazila,
+        bloodGroup: item.bloodGroup,
+        date: datePart,
+        time: timePart,
+        status: item.status,
+    };
+}
 
-    const filtered = activeFilter === "all" ? requests : requests.filter((request) => request.status === activeFilter);
-    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-    const page = Math.min(currentPage, totalPages);
-    const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+export function VolunteerAllBloodRequests() {
+    const { data: session } = useSession();
+    const currentUserId = session?.user?.id ?? null;
+
+    const [requests, setRequests] = useState<DonationRequest[]>([]);
+    const [activeFilter, setActiveFilter] = useState<FilterKey>("all");
+    const [currentPage, setCurrentPage] = useState(1);
+    const [totalRequests, setTotalRequests] = useState(0);
+    const [totalPages, setTotalPages] = useState(1);
+    const [counts, setCounts] = useState<Record<FilterKey, number>>({
+        all: 0,
+        pending: 0,
+        inprogress: 0,
+        done: 0,
+        canceled: 0,
+    });
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [refreshKey, setRefreshKey] = useState(0);
+    const [pendingChange, setPendingChange] = useState<{ id: string; nextStatus: RequestStatus } | null>(null);
+    const [submitting, setSubmitting] = useState(false);
+    const [feedback, setFeedback] = useState<string | null>(null);
 
     const target = pendingChange ? requests.find((request) => request.id === pendingChange.id) ?? null : null;
 
-    function chooseFilter(key: string) {
+    // Fetch the current server-side page of requests.
+    useEffect(() => {
+        let cancelled = false;
+        const params = new URLSearchParams({
+            page: String(currentPage),
+            limit: String(PAGE_SIZE),
+        });
+        if (activeFilter !== "all") {
+            params.set("status", activeFilter);
+        }
+
+        apiRequestPaginated<BackendDonationRequest>(`/api/v1/requests/manage?${params.toString()}`)
+            .then(({ data, pagination }) => {
+                if (cancelled) return;
+                setRequests(data.map(mapRequest));
+                setTotalRequests(pagination.total);
+                setTotalPages(Math.max(1, pagination.totalPages));
+                setError(null);
+            })
+            .catch((err) => {
+                if (cancelled) return;
+                const message = err instanceof Error ? err.message : "Could not load blood requests.";
+                setRequests([]);
+                setTotalRequests(0);
+                setTotalPages(1);
+                setError(message);
+                toast.error(message);
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [activeFilter, currentPage, refreshKey]);
+
+    // Fetch accurate platform-wide status counts using pagination.total (limit=1).
+    useEffect(() => {
+        let cancelled = false;
+        Promise.all([
+            apiRequestPaginated<BackendDonationRequest>("/api/v1/requests/manage?page=1&limit=1"),
+            apiRequestPaginated<BackendDonationRequest>("/api/v1/requests/manage?page=1&limit=1&status=pending"),
+            apiRequestPaginated<BackendDonationRequest>("/api/v1/requests/manage?page=1&limit=1&status=inprogress"),
+            apiRequestPaginated<BackendDonationRequest>("/api/v1/requests/manage?page=1&limit=1&status=done"),
+            apiRequestPaginated<BackendDonationRequest>("/api/v1/requests/manage?page=1&limit=1&status=canceled"),
+        ])
+            .then(([allRes, pendingRes, inProgressRes, doneRes, canceledRes]) => {
+                if (cancelled) return;
+                setCounts({
+                    all: allRes.pagination.total,
+                    pending: pendingRes.pagination.total,
+                    inprogress: inProgressRes.pagination.total,
+                    done: doneRes.pagination.total,
+                    canceled: canceledRes.pagination.total,
+                });
+            })
+            .catch(() => {
+                // Non-fatal: the main list error state handles API unavailability.
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [refreshKey]);
+
+    function reload() {
+        setLoading(true);
+        setError(null);
+        setRefreshKey((key) => key + 1);
+    }
+
+    function chooseFilter(key: FilterKey) {
+        if (key === activeFilter) return;
+        setLoading(true);
+        setError(null);
         setActiveFilter(key);
         setCurrentPage(1);
     }
 
-    function confirmStatusChange() {
-        if (!pendingChange || !target) return;
-        const nextStatus = pendingChange.nextStatus;
-        setRequests((list) => list.map((request) => (request.id === pendingChange.id ? { ...request, status: nextStatus } : request)));
-        const message = `Updated ${target.recipient}'s request status to ${statusLabel(nextStatus)}.`;
-        setFeedback(message);
-        toast.success(message);
-        setPendingChange(null);
+    function goToPage(nextPage: number) {
+        if (nextPage === currentPage || nextPage < 1 || nextPage > totalPages) return;
+        setLoading(true);
+        setError(null);
+        setCurrentPage(nextPage);
     }
 
+    function countFor(key: FilterKey) {
+        return counts[key];
+    }
+
+    const summary = loading
+        ? "Loading requests..."
+        : error
+            ? "Unavailable"
+            : totalRequests === 0
+              ? "Showing 0 requests"
+              : `Showing ${(currentPage - 1) * PAGE_SIZE + 1}–${(currentPage - 1) * PAGE_SIZE + requests.length} of ${totalRequests} request${totalRequests === 1 ? "" : "s"}`;
+
     // The reference closes the status dialog with Escape (same as the donor page).
+    // A status submission in flight must not dismiss the modal.
     useEffect(() => {
         if (!pendingChange) return;
         function onKeyDown(event: KeyboardEvent) {
-            if (event.key === "Escape") setPendingChange(null);
+            if (event.key === "Escape" && !submitting) setPendingChange(null);
         }
         document.addEventListener("keydown", onKeyDown);
         return () => document.removeEventListener("keydown", onKeyDown);
-    }, [pendingChange]);
+    }, [pendingChange, submitting]);
 
-    function countFor(key: string) {
-        if (key === "all") return requests.length;
-        return requests.filter((request) => request.status === key).length;
+    async function confirmStatusChange() {
+        if (!pendingChange || !target || submitting) return;
+        setSubmitting(true);
+        try {
+            if (pendingChange.nextStatus === "inprogress") {
+                // Pending -> In Progress goes through the atomic confirm endpoint.
+                await apiRequest(`/api/v1/requests/${encodeURIComponent(target.id)}/confirm`, { method: "POST" });
+            } else {
+                // In Progress -> Done/Canceled goes through the status transition endpoint.
+                await apiRequest(`/api/v1/requests/${encodeURIComponent(target.id)}/status`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ status: pendingChange.nextStatus }),
+                });
+            }
+            const message = `Updated ${target.recipient}'s request status to ${statusLabel(pendingChange.nextStatus)}.`;
+            setFeedback(message);
+            toast.success(message);
+            setPendingChange(null);
+            reload();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Could not update request status.");
+        } finally {
+            setSubmitting(false);
+        }
     }
-
-    const summary =
-        filtered.length === 0
-            ? "Showing 0 requests"
-            : `Showing ${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + visible.length} of ${filtered.length} request${filtered.length === 1 ? "" : "s"}`;
 
     function actionsFor(request: DonationRequest) {
         const items: ActionItem[] = [{ label: "View", icon: Eye, href: `/donation-requests/${request.id}` }];
         if (request.status === "pending") {
-            items.push({ label: "Mark In Progress", icon: Play, onClick: () => setPendingChange({ id: request.id, nextStatus: "inprogress" }) });
+            // A volunteer cannot confirm their own request (BR: confirm never one's own request).
+            if (request.requesterId !== currentUserId) {
+                items.push({ label: "Mark In Progress", icon: Play, onClick: () => setPendingChange({ id: request.id, nextStatus: "inprogress" }) });
+            }
         }
         if (request.status === "inprogress") {
-            items.push(
-                { label: "Mark Done", icon: Check, onClick: () => setPendingChange({ id: request.id, nextStatus: "done" }) },
-                { label: "Cancel", icon: XCircle, destructive: true, onClick: () => setPendingChange({ id: request.id, nextStatus: "canceled" }) },
-            );
+            items.push({ label: "Mark Done", icon: Check, onClick: () => setPendingChange({ id: request.id, nextStatus: "done" }) });
+            items.push({ label: "Cancel", icon: XCircle, destructive: true, onClick: () => setPendingChange({ id: request.id, nextStatus: "canceled" }) });
         }
 
         // A lone View doesn't justify a menu — keep the direct button.
@@ -201,7 +349,30 @@ export function VolunteerAllBloodRequests() {
 
             {/* Requests Table (Desktop xl and up) & Stacked Cards (Mobile / Tablet below xl) */}
             <section aria-label="All blood donation requests" className="flex flex-col gap-4 min-w-0">
-                {filtered.length === 0 ? (
+                {loading ? (
+                    <div role="status" aria-live="polite" className="bg-surface-container-lowest border border-outline-variant rounded-lg p-10 flex flex-col items-center justify-center text-center gap-3 text-on-surface-variant">
+                        <Loader2 className="w-5 h-5 animate-spin text-primary" aria-hidden="true" />
+                        <p className="font-body text-body-md">Loading blood requests...</p>
+                    </div>
+                ) : error ? (
+                    <div role="alert" className="bg-surface-container-lowest border border-outline-variant rounded-lg p-8 flex flex-col items-center justify-center text-center gap-3">
+                        <div className="w-11 h-11 rounded-full bg-error-container text-on-error-container flex items-center justify-center">
+                            <AlertCircle className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <h2 className="font-title text-title-md text-on-surface">Could not load requests</h2>
+                            <p className="font-body text-body-md text-on-surface-variant max-w-sm text-pretty">{error}</p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={reload}
+                            className="min-h-[40px] px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change"
+                        >
+                            <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span>Retry</span>
+                        </button>
+                    </div>
+                ) : requests.length === 0 ? (
                     /* No-Results State */
                     <div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-8 flex flex-col items-center justify-center text-center gap-3">
                         <div className="w-11 h-11 rounded-full bg-surface-container-low text-on-surface-variant flex items-center justify-center">
@@ -233,11 +404,11 @@ export function VolunteerAllBloodRequests() {
                                             <th className="px-4 py-3.5 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Blood</th>
                                             <th className="px-4 py-3.5 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Date &amp; Time</th>
                                             <th className="px-4 py-3.5 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Status</th>
-                                            <th className="px-5 py-3.5 font-label text-label-sm text-on-surface-variant uppercase tracking-wider text-right">Actions</th>
+                                            <th className="px-5 py-3.5 font-label text-label-sm text-on-surface-variant text-right">Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-outline-variant">
-                                        {visible.map((request) => (
+                                        {requests.map((request) => (
                                             <tr key={request.id} className="hover:bg-surface-container-low/50 transition-colors duration-state-change ease-state-change">
                                                 <td className="px-5 py-4">
                                                     <div className="min-w-0">
@@ -270,7 +441,7 @@ export function VolunteerAllBloodRequests() {
 
                             {/* Mobile & Tablet Stacked Cards (below xl) */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 xl:hidden">
-                                {visible.map((request) => (
+                                {requests.map((request) => (
                                     <article key={request.id} className="bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col justify-between gap-4">
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="min-w-0">
@@ -297,27 +468,27 @@ export function VolunteerAllBloodRequests() {
 
                         {/* Pagination Bar */}
                         <nav aria-label="Pagination" className="bg-surface-container-lowest border border-outline-variant rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                            <p className="font-body text-body-md text-on-surface-variant tabular-nums">Page {page} of {totalPages}</p>
+                            <p className="font-body text-body-md text-on-surface-variant tabular-nums">Page {currentPage} of {totalPages}</p>
                             <div className="flex flex-wrap items-center gap-1.5">
                                 <button
                                     type="button"
-                                    disabled={page <= 1}
-                                    onClick={() => setCurrentPage(page - 1)}
+                                    disabled={currentPage <= 1}
+                                    onClick={() => goToPage(currentPage - 1)}
                                     className={`min-h-[38px] px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-sm inline-flex items-center gap-1 ${
-                                        page <= 1 ? "opacity-40 cursor-not-allowed" : "hover:bg-surface-container-low"
+                                        currentPage <= 1 ? "opacity-40 cursor-not-allowed" : "hover:bg-surface-container-low"
                                     }`}
                                 >
                                     <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                                     <span>Prev</span>
                                 </button>
                                 {Array.from({ length: totalPages }, (_, index) => index + 1).map((value) => {
-                                    const isCurrent = value === page;
+                                    const isCurrent = value === currentPage;
                                     return (
                                         <button
                                             key={value}
                                             type="button"
                                             aria-current={isCurrent ? "page" : undefined}
-                                            onClick={() => setCurrentPage(value)}
+                                            onClick={() => goToPage(value)}
                                             className={`min-h-[38px] min-w-[38px] px-3 py-1.5 rounded border font-label text-label-sm tabular-nums ${
                                                 isCurrent
                                                     ? "bg-primary text-on-primary border-primary"
@@ -330,10 +501,10 @@ export function VolunteerAllBloodRequests() {
                                 })}
                                 <button
                                     type="button"
-                                    disabled={page >= totalPages}
-                                    onClick={() => setCurrentPage(page + 1)}
+                                    disabled={currentPage >= totalPages}
+                                    onClick={() => goToPage(currentPage + 1)}
                                     className={`min-h-[38px] px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-sm inline-flex items-center gap-1 ${
-                                        page >= totalPages ? "opacity-40 cursor-not-allowed" : "hover:bg-surface-container-low"
+                                        currentPage >= totalPages ? "opacity-40 cursor-not-allowed" : "hover:bg-surface-container-low"
                                     }`}
                                 >
                                     <span>Next</span>
@@ -348,7 +519,7 @@ export function VolunteerAllBloodRequests() {
             {/* Status Update Confirmation Modal (Volunteer Only) */}
             {target && pendingChange && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="status-modal-title">
-                    <div className="fixed inset-0 bg-scrim/50" onClick={() => setPendingChange(null)} />
+                    <div className="fixed inset-0 bg-scrim/50" onClick={() => { if (!submitting) setPendingChange(null); }} />
                     <div className="relative z-10 w-full max-w-md bg-surface-container-lowest border border-outline-variant rounded-lg p-6 flex flex-col gap-5">
                         <div className="flex items-start gap-3">
                             <div className="w-10 h-10 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
@@ -375,7 +546,10 @@ export function VolunteerAllBloodRequests() {
                             <button
                                 type="button"
                                 onClick={confirmStatusChange}
-                                className="min-h-[40px] px-4 py-2 rounded bg-secondary hover:bg-secondary/90 text-on-secondary font-label text-label-lg transition-colors duration-state-change ease-state-change"
+                                disabled={submitting}
+                                className={`min-h-[40px] px-4 py-2 rounded bg-secondary hover:bg-secondary/90 text-on-secondary font-label text-label-lg transition-colors duration-state-change ease-state-change ${
+                                    submitting ? "opacity-60 cursor-not-allowed" : ""
+                                }`}
                             >
                                 Update Status
                             </button>
