@@ -50,7 +50,18 @@ app.get('/', (req: Request, res: Response) => {
     });
 });
 
-// 6./7. Error boundary — the /api/v1 router is mounted above (routes/index.ts).
+// 6. Ensure Mongoose is connected on serverless entry paths that import app.ts
+//    directly (Vercel native Express integration). /health is skipped so it can
+//    report its own meaningful 503 database-disconnected status.
+app.use('/api/v1', (req, _res, next) => {
+    if (env.NODE_ENV !== 'production' || req.path === '/health') {
+        next();
+        return;
+    }
+    void ensureDBConnection().then(() => next(), next);
+});
+
+// 7./8. Error boundary — the /api/v1 router is mounted above (routes/index.ts).
 app.use("/api/v1", apiV1Router);
 app.use(notFoundHandler);
 app.use(globalErrorHandler);

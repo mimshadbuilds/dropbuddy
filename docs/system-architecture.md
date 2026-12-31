@@ -185,18 +185,50 @@ bun run lint                # client/ → eslint
 
 ---
 
-## 7. Deployment considerations (PROPOSED)
+## 7. Deployment architecture — two Vercel projects + MongoDB Atlas (IMPLEMENTED config)
 
-| Topic | Approach |
+The monorepo deploys as **two independent Vercel projects** sharing one Git repository and one MongoDB Atlas database (`dropBuddyDB`). The Express backend is **not** merged into Next.js route handlers.
+
+| Vercel project | Root directory | Framework / entry | Build & runtime |
+| --- | --- | --- | --- |
+| Frontend | `client` | Next.js 16 App Router (includes Better Auth at `/api/auth/[...all]` and `src/proxy.ts`) | Vercel auto-detected Next.js build; Node.js runtime |
+| Backend | `server` | Express 5 via Vercel's native Express detection of `src/app.ts` (`export default app`, `"type": "module"`) | No `vercel.json`, no `@vercel/node`, no Bun runtime beta; stable Node.js runtime, single Vercel Function |
+
+`server/src/server.ts` remains the local dev/standalone entry (`connectDB()` before `app.listen()`, graceful shutdown). On Vercel, `src/app.ts` is imported directly, so `ensureDBConnection()` in `server/src/config/db.ts` initializes Mongoose per warm invocation with a cached in-flight promise, retry after failure, and no disconnect between requests; `/api/v1/health` is excluded so its 503 database status remains meaningful. Local dev/test startup behavior is unchanged (DB init middleware runs only when `NODE_ENV=production`).
+
+### 7.1 Production URL relationships (no wildcards)
+
+| Setting | Value |
 | --- | --- |
-| Client hosting | Any Next.js-compatible host (e.g. Vercel). Build: `bun run build`. |
-| Server hosting | Any Node/Bun host (Render, Railway, VPS). Build: `bun run build`; start: `bun run start` → Node on compiled JS (`AP-12`). |
-| Database | MongoDB Atlas (or self-hosted). Replica set recommended (enables MongoDB transactions; the atomic reservation design does not require them — see `docs/backend-architecture.md` §6.2). |
-| CORS | Production `CORS_ORIGINS` must list the deployed client origin exactly. |
-| Better Auth | `BETTER_AUTH_URL` must equal the deployed client origin — it is the JWT `iss`/`aud`; the JWKS endpoint `<BETTER_AUTH_URL>/api/auth/jwks` must be publicly reachable. |
-| Payment callbacks | SSLCommerz success/fail/cancel/IPN URLs must be public HTTPS URLs registered with the store; sandbox vs live pending in `docs/external-services.md`. |
-| Secrets | All keys in host environment variables; never in the repo. |
-| HTTPS | Required in production for both apps and for secure cookies. |
+| Frontend `NEXT_PUBLIC_BASE_URL`, `BETTER_AUTH_URL` | Frontend Vercel origin |
+| Frontend `NEXT_PUBLIC_API_BASE_URL` | Backend Vercel HTTPS origin (mandatory in production; fails fast otherwise) |
+| Backend `BETTER_AUTH_URL` | **Same exact** frontend Vercel origin (JWT `iss`/`aud`) |
+| Backend `BETTER_AUTH_JWKS_URL` | `<BETTER_AUTH_URL>/api/auth/jwks` (must be publicly reachable HTTPS) |
+| Backend `CORS_ORIGINS` | Exact frontend Vercel origin (comma-separated allow-list, no wildcards) |
+| Backend `WEB_URL` | Frontend Vercel origin (payment result redirects) |
+| `SSLCOMMERZ_SUCCESS_URL` / `_FAIL_URL` / `_CANCEL_URL` / `_IPN_URL` | Backend Vercel origin + existing `/api/v1/payments/sslcommerz/{success,fail,cancel,ipn}` paths |
+
+**Preview environments:** use separate preview-scoped env values for each Vercel project (frontend preview origin matched by preview backend `CORS_ORIGINS`, `BETTER_AUTH_URL`, `WEB_URL`, and `NEXT_PUBLIC_API_BASE_URL`); never add wildcard origins or trusted origins to support previews.
+
+### 7.2 Manual setup checklists (external configuration — not automated)
+
+**MongoDB Atlas:** create/verify a least-privilege DB user for `dropBuddyDB`; confirm index-creation permissions (Mongoose `autoIndex` and Better Auth create indexes on startup) or adopt a managed index strategy; allow Vercel outbound/Static Egress IPs or the selected plan's egress range in Atlas Network Access (avoid `0.0.0.0/0`); confirm `MONGODB_URI` (Vercel frontend) and `DATABASE_URL` (Vercel backend) point to the same cluster/database; review pool sizing under serverless concurrency as a separate approved change.
+
+**SSLCommerz:** live store ID/password, `SSLCOMMERZ_IS_SANDBOX=false`, four public HTTPS callback URLs on the backend Vercel origin using the verified routes above.
+
+**Stripe:** live `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`; register the production webhook endpoint `<backend-origin>/api/v1/payments/webhook/stripe` (raw body is preserved by `express.raw` before `express.json` in `server/src/app.ts`). Never use test credentials for live payments.
+
+**Gemini:** set `GEMINI_API_KEY` in the backend Vercel project only (server-side, never `NEXT_PUBLIC_`). Requests are bounded by a 15s `httpOptions.timeout`, below Vercel's default function duration.
+
+### 7.3 Abuse protection (approval required)
+
+`AP-14` excludes `express-rate-limit`; no unapproved rate limiting is implemented. Exposed surfaces: `/api/v1/chat` (authenticated; 15s timeout but unbounded calls), `/api/v1/payments/init` (authenticated), Better Auth login/signup. Practical options — Vercel Firewall/WAF rate rules, a Redis-backed limiter, or per-user quotas — each require explicit approval or a new architecture decision before implementation.
+
+### 7.4 Other deployment notes
+
+- HTTPS is required for both apps (secure cookies).
+- Secrets live only in host environment variables; see `client/.env.example` and `server/.env.example`.
+- Replica set recommended (enables MongoDB transactions; the atomic reservation design does not require them — see `docs/backend-architecture.md` §6.2).
 
 ---
 
