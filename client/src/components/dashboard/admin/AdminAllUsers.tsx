@@ -283,7 +283,10 @@ export function AdminAllUsers() {
             : `Showing ${(currentPage - 1) * PAGE_SIZE + 1}–${(currentPage - 1) * PAGE_SIZE + users.length} of ${totalUsers} user${totalUsers === 1 ? "" : "s"}`;
 
     function actionsFor(user: PlatformUser) {
-        if (currentAdminId && user.id === currentAdminId) {
+        if (!currentAdminId) {
+            return null;
+        }
+        if (user.id === currentAdminId) {
             return <span className="px-2.5 py-1 font-body text-label-sm text-on-surface-variant whitespace-nowrap">Current Admin</span>;
         }
 
