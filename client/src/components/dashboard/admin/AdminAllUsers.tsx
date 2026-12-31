@@ -313,7 +313,7 @@ export function AdminAllUsers() {
                 iconWrap: "bg-error-container text-on-error-container",
                 title: `Block ${user.name}?`,
                 desc: `${user.name} will be prevented from signing in or submitting blood donation requests until unblocked.`,
-                button: "bg-error hover:bg-error/90 text-on-error",
+                button: "bg-error-container text-on-error-container",
                 label: "Block User",
             };
         }
@@ -323,7 +323,7 @@ export function AdminAllUsers() {
                 iconWrap: "bg-secondary-container text-on-secondary-container",
                 title: `Unblock ${user.name}?`,
                 desc: `Restores full DropBuddy access for ${user.name} immediately.`,
-                button: "bg-secondary hover:bg-secondary/90 text-on-secondary",
+                button: "bg-secondary-container text-on-secondary-container",
                 label: "Unblock User",
             };
         }
@@ -333,7 +333,7 @@ export function AdminAllUsers() {
                 iconWrap: "bg-tertiary-container text-on-tertiary-container",
                 title: `Promote ${user.name} to Volunteer?`,
                 desc: "Volunteers can view all blood donation requests and update request statuses across the platform.",
-                button: "bg-tertiary hover:bg-tertiary-container text-on-tertiary",
+                button: "bg-tertiary-container text-on-tertiary-container",
                 label: "Make Volunteer",
             };
         }

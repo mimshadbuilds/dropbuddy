@@ -249,7 +249,7 @@ export function CreateDonationRequest() {
             {created && (
                 <div ref={bannerRef} role="status" aria-live="polite" className="bg-success-container border border-success rounded-lg p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div className="flex items-start gap-3">
-                        <div className="w-9 h-9 rounded-full bg-success text-on-success flex items-center justify-center shrink-0">
+                        <div className="w-9 h-9 rounded-full bg-success-container text-on-success-container flex items-center justify-center shrink-0">
                             <Check className="w-4 h-4" aria-hidden="true" />
                         </div>
                         <div className="flex flex-col gap-0.5">
@@ -262,7 +262,7 @@ export function CreateDonationRequest() {
                     <div className="flex items-center gap-2 shrink-0">
                         <Link
                             href="/dashboard/my-donation-requests"
-                            className="min-h-[40px] px-4 py-2 rounded bg-success text-on-success font-label text-label-lg inline-flex items-center justify-center"
+                            className="min-h-[40px] px-4 py-2 rounded bg-success-container text-on-success-container font-label text-label-lg inline-flex items-center justify-center"
                         >
                             View My Requests
                         </Link>

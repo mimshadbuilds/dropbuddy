@@ -363,7 +363,7 @@ export function Profile() {
             {/* Save Success Feedback */}
             {showBanner && (
                 <div role="status" aria-live="polite" className="bg-success-container border border-success rounded-lg px-5 py-4 flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-success text-on-success flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-success-container text-on-success-container flex items-center justify-center shrink-0">
                         <Check className="w-4 h-4" aria-hidden="true" />
                     </div>
                     <p className="font-body text-body-md text-on-success-container">Profile updated successfully. Fields have returned to read-only mode.</p>

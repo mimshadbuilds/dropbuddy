@@ -491,7 +491,7 @@ export function MyDonationRequests() {
                                 type="button"
                                 disabled={Boolean(busyId)}
                                 onClick={confirmDelete}
-                                className="min-h-[40px] px-4 py-2 rounded bg-error hover:bg-primary text-on-error font-label text-label-lg inline-flex items-center gap-2 transition-colors duration-state-change ease-state-change disabled:opacity-60"
+                                className="min-h-[40px] px-4 py-2 rounded bg-error-container text-on-error-container font-label text-label-lg inline-flex items-center gap-2 transition-colors duration-state-change ease-state-change disabled:opacity-60"
                             >
                                 {busyId === deleteTarget.id && (
                                     <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />

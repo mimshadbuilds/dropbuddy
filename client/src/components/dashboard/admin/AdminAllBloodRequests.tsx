@@ -708,7 +708,7 @@ export function AdminAllBloodRequests() {
                                 type="button"
                                 disabled={submitting}
                                 onClick={() => void confirmDelete()}
-                                className="min-h-[40px] px-4 py-2 rounded bg-error hover:bg-primary text-on-error font-label text-label-lg inline-flex items-center gap-2 transition-colors duration-state-change ease-state-change disabled:opacity-60"
+                                className="min-h-[40px] px-4 py-2 rounded bg-error-container text-on-error-container font-label text-label-lg inline-flex items-center gap-2 transition-colors duration-state-change ease-state-change disabled:opacity-60"
                             >
                                 {submitting && <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />}
                                 <span>{submitting ? "Deleting..." : "Delete Request"}</span>

@@ -548,7 +548,7 @@ export function VolunteerAllBloodRequests() {
                                 type="button"
                                 onClick={confirmStatusChange}
                                 disabled={submitting}
-                                className={`min-h-[40px] px-4 py-2 rounded bg-secondary hover:bg-secondary/90 text-on-secondary font-label text-label-lg transition-colors duration-state-change ease-state-change ${
+                                className={`min-h-[40px] px-4 py-2 rounded bg-secondary-container text-on-secondary-container font-label text-label-lg transition-colors duration-state-change ease-state-change ${
                                     submitting ? "opacity-60 cursor-not-allowed" : ""
                                 }`}
                             >
