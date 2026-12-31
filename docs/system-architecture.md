@@ -133,7 +133,7 @@ Details and configuration: `docs/authentication.md`.
 
 | Where | Contents | Rule |
 | --- | --- | --- |
-| `server/.env` | Server secrets and config | Never committed; `server/.env.example` not added yet |
+| `server/.env` | Server secrets and config | Never committed; variable names and safe placeholders are documented in `server/.env.example` (and `client/.env.example` for the frontend) |
 | `client/.env.local` | Next.js server-side auth vars + `NEXT_PUBLIC_*` values | Only `NEXT_PUBLIC_*` values reach the browser bundle; server-side vars (`BETTER_AUTH_SECRET`, `MONGODB_URI`) stay in Next.js server code |
 | `docs/open-questions.md` | Tracks which variables are still undecided | |
 
