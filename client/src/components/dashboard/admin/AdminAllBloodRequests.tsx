@@ -75,7 +75,8 @@ function pageWindow(currentPage: number, totalPages: number, maxVisible = 5): (n
     }
     const items: (number | "…")[] = [1];
     const middleCount = maxVisible - 2;
-    let start = Math.max(2, currentPage - middleCount + 1);
+    const half = Math.floor(middleCount / 2);
+    let start = Math.max(2, currentPage - half);
     let end = Math.min(totalPages - 1, start + middleCount - 1);
     if (end - start + 1 < middleCount) {
         start = Math.max(2, totalPages - middleCount);
@@ -544,11 +545,11 @@ export function AdminAllBloodRequests() {
                                     <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                                     <span>Prev</span>
                                 </button>
-                                {pageWindow(currentPage, totalPages).map((value) => {
+                                {pageWindow(currentPage, totalPages).map((value, index) => {
                                     if (value === "…") {
                                         return (
                                             <span
-                                                key="ellipsis"
+                                                key={`ellipsis-${index}`}
                                                 className="min-h-[38px] min-w-[38px] px-3 py-1.5 rounded border font-label text-label-sm text-on-surface-variant tabular-nums"
                                             >
                                                 …
