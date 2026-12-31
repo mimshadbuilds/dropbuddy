@@ -69,7 +69,10 @@ describe("gemini.service.ts", () => {
 
         const callArg = mockGenerateContent.mock.calls[0]?.[0];
         expect(callArg.model).toBe("gemini-2.5-flash");
-        expect(callArg.config).toEqual({ systemInstruction: "DropBuddy system instruction" });
+        expect(callArg.config).toEqual({
+            systemInstruction: "DropBuddy system instruction",
+            httpOptions: { timeout: 15_000 },
+        });
         expect(callArg.contents).toEqual([
             { role: "user", parts: [{ text: "Hello" }] },
             { role: "model", parts: [{ text: "Hi there!" }] },
@@ -113,5 +116,30 @@ describe("gemini.service.ts", () => {
             expect((error as AppError).message).not.toContain("AIzaSecret123");
             expect((error as AppError).message).not.toContain("Upstream failure");
         }
+    });
+
+    it("returns the generic safe 502 AppError when the SDK request times out", async () => {
+        const timeoutError = Object.assign(new Error("The operation was aborted due to timeout"), {
+            name: "AbortError",
+        });
+        mockGenerateContent.mockRejectedValueOnce(timeoutError);
+
+        try {
+            await generateGeminiReply({
+                systemInstruction: "Be helpful.",
+                history: [],
+                message: "Hi",
+            });
+            throw new Error("Expected AppError for timeout");
+        } catch (error) {
+            expect(error).toBeInstanceOf(AppError);
+            expect((error as AppError).statusCode).toBe(502);
+            expect((error as AppError).code).toBe(ERROR_CODES.INTERNAL_ERROR);
+            expect((error as AppError).message).toBe("AI assistant is temporarily unavailable");
+            expect((error as AppError).message).not.toContain("timeout");
+        }
+
+        const callArg = mockGenerateContent.mock.calls[0]?.[0];
+        expect(callArg.config.httpOptions.timeout).toBe(15_000);
     });
 });

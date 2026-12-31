@@ -307,7 +307,7 @@ if (issues.length > 0) {
     for (const issue of issues) {
         console.error(` - ${issue}`);
     }
-    console.error("Fix the variables above in server/.env and restart.");
+    console.error("Configure the variables above in the hosting environment and restart.");
     process.exit(1);
 }
 

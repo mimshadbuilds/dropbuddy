@@ -136,7 +136,7 @@ The existing `express.urlencoded({ extended: true })` in `app.ts` is what makes 
 
 ## 6. Secrets handling (all services)
 
-- Every key lives in `server/.env` (`client/.env.local` also holds server-side Next.js auth variables for `client/src/app/lib/auth.ts`, while only `NEXT_PUBLIC_*` values reach the browser bundle); `.env.example` files are not added yet.
+- Every key lives in `server/.env` (`client/.env.local` also holds server-side Next.js auth variables for `client/src/app/lib/auth.ts`, while only `NEXT_PUBLIC_*` values reach the browser bundle). Variable names and safe placeholders are documented in `client/.env.example` and `server/.env.example`; production values are configured in the hosting environment.
 - Gateway/LLM responses logged only in sanitized form (ParcelPro redacts `authorization`, keys, phones — optional middleware; not yet approved, separate from `AP-14`).
 - No secret is ever embedded in client code, docs, or error responses.
 

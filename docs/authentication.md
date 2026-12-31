@@ -295,10 +295,14 @@ authenticate → authorizeRoles(...allowedRoles) → validateRequest → control
 
 | Variable | Where | Purpose |
 | --- | --- | --- |
-| `BETTER_AUTH_SECRET` | `client/.env.local` | Better Auth signing secret (server-side only) |
-| `BETTER_AUTH_URL` | `client/.env.local` + `server/.env` | Client: auth base URL. Server: JWT `iss`/`aud` — **must match exactly** |
-| `BETTER_AUTH_JWKS_URL` | `server/.env` | `<BETTER_AUTH_URL>/api/auth/jwks` |
-| `NEXT_PUBLIC_BETTER_AUTH_URL` | `client/.env.local` | Browser-side auth client base URL |
+| `BETTER_AUTH_SECRET` | Vercel frontend (server-only) | Better Auth signing secret |
+| `BETTER_AUTH_URL` | Vercel frontend (server-only) + Express backend | Better Auth `baseURL` and JWT `iss`/`aud` — **must equal the exact deployed Vercel frontend origin on both services** |
+| `BETTER_AUTH_JWKS_URL` | Express backend | Remote JWKS endpoint for `jose`; defaults to `<BETTER_AUTH_URL>/api/auth/jwks`, which **must be publicly reachable over HTTPS** |
+| `NEXT_PUBLIC_BASE_URL` | Vercel frontend (public) | Browser-side Better Auth client `baseURL` (`auth-client.ts`); must equal the Vercel frontend origin |
+| `NEXT_PUBLIC_API_BASE_URL` | Vercel frontend (public) | Deployed Express backend HTTPS origin (`lib/api.ts`); mandatory in production, dev default `http://localhost:8080` |
+| `MONGODB_URI` | Vercel frontend (server-only) | Native `MongoClient` for Better Auth + `mongodbAdapter` (shared `users` collection) |
+
+**Production origin alignment:** `NEXT_PUBLIC_BASE_URL`, Vercel `BETTER_AUTH_URL`, and Express `BETTER_AUTH_URL` must contain the same exact frontend origin. Express `CORS_ORIGINS` must list that origin and `BETTER_AUTH_JWKS_URL` must resolve to a public HTTPS JWKS response at `<BETTER_AUTH_URL>/api/auth/jwks`. Explicit `trustedOrigins` are configured on Better Auth from the configured origins (no wildcards). See `client/.env.example` and `server/.env.example`.
 
 ---
 

@@ -48,6 +48,27 @@ export const connectDB = async (): Promise<void> => {
 };
 
 /**
+ * Ensures a live Mongoose connection for serverless execution paths that import
+ * `app.ts` directly (e.g. Vercel's native Express integration) without running
+ * `server.ts` startup. Caches the in-flight promise so concurrent warm
+ * invocations share one connection attempt, clears it on settlement, and lets
+ * later requests retry after a failure. Never disconnects between requests.
+ */
+let connectionPromise: Promise<void> | null = null;
+
+export const ensureDBConnection = async (): Promise<void> => {
+    if (mongoose.connection.readyState === 1) {
+        return;
+    }
+    if (!connectionPromise) {
+        connectionPromise = connectDB().finally(() => {
+            connectionPromise = null;
+        });
+    }
+    return connectionPromise;
+};
+
+/**
  * Gracefully closes the active Mongoose connection if open.
  */
 export const disconnectDB = async (): Promise<void> => {

@@ -15,6 +15,7 @@ export interface GenerateGeminiReplyInput {
 }
 
 const DEFAULT_MODEL = "gemini-2.5-flash";
+const REQUEST_TIMEOUT_MS = 15_000;
 
 let client: GoogleGenAI | null = null;
 
@@ -55,6 +56,7 @@ export const generateGeminiReply = async (
             contents,
             config: {
                 systemInstruction: input.systemInstruction,
+                httpOptions: { timeout: REQUEST_TIMEOUT_MS },
             },
         });
         const text = response.text?.trim();

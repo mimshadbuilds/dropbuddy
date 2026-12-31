@@ -1,12 +1,25 @@
 import { betterAuth } from "better-auth";
-import { MongoClient } from "mongodb";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { jwt } from "better-auth/plugins";
+import { getAuthMongoClient } from "./mongo-client";
 
-const client = new MongoClient(process.env.MONGODB_URI as string);
+const client = getAuthMongoClient();
 const db = client.db('dropbuddyDB');
 
+// Explicitly configured frontend origins only (no wildcards). Production sets
+// BETTER_AUTH_URL and NEXT_PUBLIC_BASE_URL to the same deployed Vercel origin;
+// BETTER_AUTH_URL is also the JWT issuer/audience expected by Express.
+const trustedOrigins = Array.from(
+    new Set(
+        [process.env.BETTER_AUTH_URL, process.env.NEXT_PUBLIC_BASE_URL]
+            .map((origin) => origin?.trim())
+            .filter((origin): origin is string => Boolean(origin)),
+    ),
+);
+
 export const auth = betterAuth({
+    baseURL: process.env.BETTER_AUTH_URL,
+    trustedOrigins,
     emailAndPassword: { 
     enabled: true, 
     // Sign-up never creates a session — the user is sent to /login to sign in.

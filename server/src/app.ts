@@ -3,6 +3,7 @@ import cors, { CorsOptions } from 'cors';
 import helmet from 'helmet';
 import env from './config/env.js';
 import apiV1Router from './routes/index.js';
+import { ensureDBConnection } from './config/db.js';
 import { notFoundHandler } from './middlewares/notFoundHandler.js';
 import globalErrorHandler from './middlewares/globalErrorHandler.js';
 import { sendResponse } from './utils/sendResponse.js';

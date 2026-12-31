@@ -152,14 +152,15 @@ Details and configuration: `docs/authentication.md`.
 
 `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` configure the implemented Stripe hosted Checkout (temporary active provider when both are set; optional at startup, SSLCommerz otherwise — `AP-15` policy unchanged). `src/config/env.ts` uses the fail-fast ParcelPro style (parse, collect issues, `process.exit(1)` on invalid configuration).
 
-### 5.3 Client variables (IMPLEMENTED in `client/.env.local`)
+### 5.3 Client variables (IMPLEMENTED — see `client/.env.example`)
 
 | Variable | Purpose |
 | --- | --- |
-| `NEXT_PUBLIC_BASE_URL` | Better Auth base URL (`client/src/app/lib/auth-client.ts`, currently `http://localhost:3000`) |
-| `NEXT_PUBLIC_API_BASE_URL` | Optional Express base URL for `client/src/lib/api.ts` (defaults to `http://localhost:8080`) |
-| `NEXT_PUBLIC_IMAGEBB_API_KEY` | Public ImgBB key for direct browser upload — **not a secret** (`AP-16`); upload not wired yet |
+| `NEXT_PUBLIC_BASE_URL` | Better Auth client base URL (`client/src/app/lib/auth-client.ts`); must equal the deployed Vercel frontend origin |
+| `NEXT_PUBLIC_API_BASE_URL` | Express backend HTTPS origin for `client/src/lib/api.ts`; **mandatory in production** (dev defaults to `http://localhost:8080`) |
+| `NEXT_PUBLIC_IMAGEBB_API_KEY` | Public ImgBB key for direct browser avatar upload — **not a secret** (`AP-16`) |
 | `MONGODB_URI`, `BETTER_AUTH_SECRET` | Next.js server-side auth config (`client/src/app/lib/auth.ts`) — never sent to the browser |
+| `BETTER_AUTH_URL` | Next.js server-side Better Auth `baseURL`; must match the exact Vercel origin and the Express `BETTER_AUTH_URL` (JWT `iss`/`aud`) |
 
 ---
 
@@ -192,7 +193,7 @@ bun run lint                # client/ → eslint
 | Server hosting | Any Node/Bun host (Render, Railway, VPS). Build: `bun run build`; start: `bun run start` → Node on compiled JS (`AP-12`). |
 | Database | MongoDB Atlas (or self-hosted). Replica set recommended (enables MongoDB transactions; the atomic reservation design does not require them — see `docs/backend-architecture.md` §6.2). |
 | CORS | Production `CORS_ORIGINS` must list the deployed client origin exactly. |
-| Better Auth | `BETTER_AUTH_URL` must equal the deployed client origin — it is the JWT `iss`/`aud`. |
+| Better Auth | `BETTER_AUTH_URL` must equal the deployed client origin — it is the JWT `iss`/`aud`; the JWKS endpoint `<BETTER_AUTH_URL>/api/auth/jwks` must be publicly reachable. |
 | Payment callbacks | SSLCommerz success/fail/cancel/IPN URLs must be public HTTPS URLs registered with the store; sandbox vs live pending in `docs/external-services.md`. |
 | Secrets | All keys in host environment variables; never in the repo. |
 | HTTPS | Required in production for both apps and for secure cookies. |

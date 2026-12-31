@@ -184,14 +184,17 @@ When wiring is approved, the details fix is part of it:
 
 ---
 
-## 7. Environment variables (PROPOSED)
+## 7. Environment variables (IMPLEMENTED — see `client/.env.example`)
 
-| Variable | Purpose |
-| --- | --- |
-| `NEXT_PUBLIC_API_URL` | Express base URL (e.g. `http://localhost:5000/api/v1`) |
-| `NEXT_PUBLIC_BETTER_AUTH_URL` | Better Auth client base URL (same origin as the app) |
-| `NEXT_PUBLIC_IMAGEBB_API_KEY` | Public ImgBB key for direct browser upload — **not a secret** (`AP-16`) |
+| Variable | Visibility | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_API_BASE_URL` | Public | Deployed Express backend HTTPS origin for `lib/api.ts`. Mandatory in production (fails fast on missing/invalid/localhost value); local dev defaults to `http://localhost:8080`. |
+| `NEXT_PUBLIC_BASE_URL` | Public | Better Auth client `baseURL` (`app/lib/auth-client.ts`); must equal the deployed Vercel frontend origin. |
+| `NEXT_PUBLIC_IMAGEBB_API_KEY` | Public | ImgBB key for direct browser avatar upload — **not a secret** (`AP-16`). |
+| `MONGODB_URI` | Server-only | Native `MongoClient` for Better Auth + `mongodbAdapter` (shared `users` collection). |
+| `BETTER_AUTH_SECRET` | Server-only | Better Auth signing secret. |
+| `BETTER_AUTH_URL` | Server-only | Better Auth `baseURL`; must equal the exact same Vercel origin as `NEXT_PUBLIC_BASE_URL` and the Express `BETTER_AUTH_URL` (JWT `iss`/`aud`). |
 
-Secrets never enter the client bundle.
+Secrets never enter the client bundle. The backend JWKS endpoint must be publicly reachable at `<BETTER_AUTH_URL>/api/auth/jwks`.
 
 *End of frontend architecture document.*

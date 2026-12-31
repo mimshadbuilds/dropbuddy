@@ -1,11 +1,15 @@
 import { getAuthJwtToken } from "@/app/lib/auth-client";
+import { resolveApiBase } from "./api-base";
 
 // Fetch wrapper for the Express API (docs/frontend-architecture.md §4.3 —
 // mentorlagbe pattern): unwrap the standard envelope, attach the Better Auth
 // JWT as `Authorization: Bearer <token>` on protected calls, and throw a
 // typed ApiError carrying status / code / details.
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
+const API_BASE = resolveApiBase(
+    process.env.NEXT_PUBLIC_API_BASE_URL,
+    process.env.NODE_ENV,
+);
 
 export interface Pagination {
     page: number;
