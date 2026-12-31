@@ -2,22 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { Droplet, X, Info, Bot, Send, MessageCircle } from "lucide-react";
+import { Droplet, X, Info, Bot, Send, MessageCircle, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { ApiError, apiRequest } from "@/lib/api";
 
 const GREETING =
     "Hi! I'm the DropBuddy Assistant. Ask me about blood donation basics, preparation, or how DropBuddy works.";
 
-const CANNED_ANSWERS: Record<string, string> = {
-    "Who can donate blood?":
-        "Generally, donors are healthy adults (typically 18–65 years old) meeting minimum weight and hemoglobin requirements. A quick screening at the blood center confirms eligibility.",
-    "How should I prepare before donating?":
-        "Drink plenty of water, eat a balanced iron-rich meal beforehand, get a good night’s sleep, and bring a valid photo ID.",
-    "How often can I donate?":
-        "Healthy adults can typically donate whole blood every 8 to 12 weeks (56–90 days), depending on local blood bank guidelines.",
-};
-
-const FALLBACK_ANSWER =
-    "Thanks for asking! For general blood donation guidance, stay hydrated, eat well before donating, and check with your local blood bank for specific eligibility rules.";
+const MAX_MESSAGE_LENGTH = 1000;
+const MAX_HISTORY_TURNS = 10;
 
 const SUGGESTED_QUESTIONS = [
     { question: "Who can donate blood?", label: "Who can donate blood?" },
@@ -25,7 +18,8 @@ const SUGGESTED_QUESTIONS = [
     { question: "How often can I donate?", label: "How often can I donate?" },
 ];
 
-type Message = { text: string; isUser: boolean };
+type Message = { text: string; isUser: boolean; isError?: boolean };
+type HistoryTurn = { role: "user" | "model"; text: string };
 
 export function Chatbot({
     open: openProp,
@@ -48,23 +42,60 @@ export function Chatbot({
         { text: GREETING, isUser: false },
     ]);
     const [input, setInput] = useState("");
+    const [sending, setSending] = useState(false);
     const messagesRef = useRef<HTMLDivElement>(null);
 
     // Keep the newest message in view (reference scrolls to bottom on append)
     useEffect(() => {
         const el = messagesRef.current;
         if (el) el.scrollTop = el.scrollHeight;
-    }, [messages]);
+    }, [messages, sending]);
 
-    function handleQuestion(question: string) {
+    async function handleQuestion(question: string, clearInput = false) {
         const trimmed = question.trim();
-        if (!trimmed) return;
+        if (!trimmed || sending) return;
+
+        if (trimmed.length > MAX_MESSAGE_LENGTH) {
+            toast.error(`Please keep your message under ${MAX_MESSAGE_LENGTH} characters.`);
+            return;
+        }
+
+        // Build bounded history from prior non-error messages (excluding the greeting
+        // at index 0 and never including the current message twice).
+        const history: HistoryTurn[] = messages
+            .slice(1)
+            .filter((m) => !m.isError)
+            .map((m): HistoryTurn => ({
+                role: m.isUser ? "user" : "model",
+                text: m.text,
+            }))
+            .slice(-MAX_HISTORY_TURNS);
 
         setMessages((prev) => [...prev, { text: trimmed, isUser: true }]);
-        const reply = CANNED_ANSWERS[trimmed] ?? FALLBACK_ANSWER;
-        setTimeout(() => {
-            setMessages((prev) => [...prev, { text: reply, isUser: false }]);
-        }, 250);
+        setSending(true);
+
+        try {
+            const data = await apiRequest<{ reply: string }>("/api/v1/chat", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ message: trimmed, history }),
+            });
+            setMessages((prev) => [...prev, { text: data.reply, isUser: false }]);
+            if (clearInput) setInput("");
+        } catch (err) {
+            const isUnauthorized = err instanceof ApiError && err.status === 401;
+            const friendlyMessage = isUnauthorized
+                ? "Please sign in to chat with the DropBuddy Assistant."
+                : "Sorry, I couldn't respond right now. Please try again in a moment.";
+            setMessages((prev) => [...prev, { text: friendlyMessage, isUser: false, isError: true }]);
+            if (isUnauthorized) {
+                toast.error("Please sign in to use the AI assistant.");
+            } else {
+                toast.error("Could not reach the AI assistant.");
+            }
+        } finally {
+            setSending(false);
+        }
     }
 
     return (
@@ -144,22 +175,46 @@ export function Chatbot({
                             ) : (
                                 <div key={i}
                                     className="flex items-start gap-2.5 max-w-[90%]">
-                                    <div className="w-7 h-7 rounded-full bg-primary-tint text-primary flex items-center justify-center shrink-0 mt-0.5">
+                                    <div
+                                        className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                                            message.isError
+                                                ? "bg-error-container text-on-error-container"
+                                                : "bg-primary-tint text-primary"
+                                        }`}
+                                    >
                                         <Bot
                                             className="w-3.5 h-3.5"
                                             aria-hidden="true"
                                         />
                                     </div>
-                                    <div className="bg-surface-container-lowest border border-outline-variant rounded-lg rounded-tl-sm px-3.5 py-2.5 flex flex-col gap-1">
+                                    <div
+                                        className={`rounded-lg rounded-tl-sm px-3.5 py-2.5 flex flex-col gap-1 border ${
+                                            message.isError
+                                                ? "bg-error-container/40 border-error/30 text-on-surface"
+                                                : "bg-surface-container-lowest border-outline-variant"
+                                        }`}
+                                    >
                                         <p className="font-body text-body-md text-on-surface text-pretty">
                                             {message.text}
                                         </p>
                                         <span className="font-body text-label-sm text-outline">
-                                            dropbuddy AI • Just now
+                                            {message.isError ? "Notice" : "dropbuddy AI • Just now"}
                                         </span>
                                     </div>
                                 </div>
                             ),
+                        )}
+                        {sending && (
+                            <div role="status" className="flex items-start gap-2.5 max-w-[90%]">
+                                <div className="w-7 h-7 rounded-full bg-primary-tint text-primary flex items-center justify-center shrink-0 mt-0.5">
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                                </div>
+                                <div className="bg-surface-container-lowest border border-outline-variant rounded-lg rounded-tl-sm px-3.5 py-2.5">
+                                    <p className="font-body text-body-md text-on-surface-variant">
+                                        Thinking...
+                                    </p>
+                                </div>
+                            </div>
                         )}
                     </div>
 
@@ -173,10 +228,9 @@ export function Chatbot({
                                 <button
                                     key={item.question}
                                     type="button"
-                                    onClick={() =>
-                                        handleQuestion(item.question)
-                                    }
-                                    className="min-h-8 px-2.5 py-1 rounded-full border border-outline-variant bg-surface-container-low hover:bg-surface-container font-label text-label-sm text-on-surface">
+                                    disabled={sending}
+                                    onClick={() => void handleQuestion(item.question)}
+                                    className="min-h-8 px-2.5 py-1 rounded-full border border-outline-variant bg-surface-container-low hover:bg-surface-container font-label text-label-sm text-on-surface disabled:opacity-60 disabled:cursor-not-allowed">
                                     {item.label}
                                 </button>
                             ))}
@@ -187,8 +241,7 @@ export function Chatbot({
                     <form
                         onSubmit={(e) => {
                             e.preventDefault();
-                            handleQuestion(input);
-                            setInput("");
+                            void handleQuestion(input, true);
                         }}
                         className="p-3 bg-surface-container-lowest border-t border-outline-variant flex items-center gap-2">
                         <label htmlFor="chat-input" className="sr-only">
@@ -197,16 +250,19 @@ export function Chatbot({
                         <input
                             id="chat-input"
                             type="text"
+                            maxLength={MAX_MESSAGE_LENGTH}
+                            disabled={sending}
                             placeholder="Ask about blood donation..."
                             autoComplete="off"
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
-                            className="flex-1 min-w-0 min-h-[44px] rounded border border-outline-variant bg-surface px-3 py-2 font-body text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary"
+                            className="flex-1 min-w-0 min-h-[44px] rounded border border-outline-variant bg-surface px-3 py-2 font-body text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-60"
                         />
                         <button
                             type="submit"
+                            disabled={sending}
                             aria-label="Send message"
-                            className="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded bg-primary hover:bg-primary-container text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-1.5 shrink-0">
+                            className="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded bg-primary hover:bg-primary-container text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-60 disabled:cursor-not-allowed">
                             <span>Send</span>
                             <Send
                                 className="w-4 h-4 shrink-0"
