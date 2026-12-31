@@ -443,7 +443,7 @@ function DashboardHeader({ user }: { user: ShellUser }) {
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
-                <nav aria-label="Dashboard tabs" className="flex items-center gap-1">
+                <nav aria-label="Dashboard tabs" className="hidden md:flex items-center gap-1">
                     {HEADER_TABS.map(({ label, href }) => {
                         const active = pathname === href;
                         return (
