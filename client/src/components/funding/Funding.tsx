@@ -61,9 +61,9 @@ type HistoryState = {
 };
 
 const presetInactive =
-    "min-h-10 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low font-title text-body-md text-on-surface tabular-nums";
+    "min-h-[40px] rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low font-title text-body-md text-on-surface tabular-nums";
 const presetActive =
-    "min-h-10 rounded border border-primary bg-primary-tint font-title text-body-md text-primary tabular-nums";
+    "min-h-[40px] rounded border border-primary bg-primary-tint font-title text-body-md text-primary tabular-nums";
 
 export function Funding() {
     const { data: session } = useSession();
@@ -527,14 +527,14 @@ export function Funding() {
                                 <button
                                     type="button"
                                     onClick={() => setModalOpen(false)}
-                                    className="min-h-10 px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg focus-visible:outline-none focus-visible:ring-2 focus:ring-primary"
+                                    className="min-h-[40px] px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg focus-visible:outline-none focus-visible:ring-2 focus:ring-primary"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={submitting}
-                                    className="min-h-10 px-5 py-2 rounded bg-primary hover:bg-primary-container text-on-primary font-label text-label-lg inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus:ring-primary disabled:opacity-60"
+                                    className="min-h-[40px] px-5 py-2 rounded bg-primary hover:bg-primary-container text-on-primary font-label text-label-lg inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus:ring-primary disabled:opacity-60"
                                 >
                                     <span>Continue to Checkout</span>
                                     <ArrowRight className="w-4 h-4" aria-hidden="true" />

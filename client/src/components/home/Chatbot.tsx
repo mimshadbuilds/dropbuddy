@@ -230,7 +230,7 @@ export function Chatbot({
                                     type="button"
                                     disabled={sending}
                                     onClick={() => void handleQuestion(item.question)}
-                                    className="min-h-8 px-2.5 py-1 rounded-full border border-outline-variant bg-surface-container-low hover:bg-surface-container font-label text-label-sm text-on-surface disabled:opacity-60 disabled:cursor-not-allowed">
+                                    className="min-h-[40px] px-2.5 py-1 rounded-full border border-outline-variant bg-surface-container-low hover:bg-surface-container font-label text-label-sm text-on-surface disabled:opacity-60 disabled:cursor-not-allowed">
                                     {item.label}
                                 </button>
                             ))}

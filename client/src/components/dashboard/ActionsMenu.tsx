@@ -28,7 +28,7 @@ export function ActionsMenu({ label, items }: { label: string; items: ActionItem
         <DropdownMenu>
             <DropdownMenuTrigger
                 aria-label={label}
-                className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
                 <MoreVertical className="size-4" aria-hidden="true" />
             </DropdownMenuTrigger>

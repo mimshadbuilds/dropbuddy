@@ -271,7 +271,7 @@ export function VolunteerAllBloodRequests() {
             return (
                 <Link
                     href={`/donation-requests/${request.id}`}
-                    className="min-h-[34px] px-2.5 py-1.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-sm inline-flex items-center gap-1 whitespace-nowrap transition-colors duration-state-change ease-state-change"
+                    className="min-h-[40px] px-2.5 py-1.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-sm inline-flex items-center gap-1 whitespace-nowrap transition-colors duration-state-change ease-state-change"
                 >
                     <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>View</span>
@@ -311,7 +311,7 @@ export function VolunteerAllBloodRequests() {
                         type="button"
                         aria-label="Dismiss notification"
                         onClick={() => setFeedback(null)}
-                        className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-sm text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-state-change ease-state-change"
+                        className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-sm text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-state-change ease-state-change"
                     >
                         <X className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -330,7 +330,7 @@ export function VolunteerAllBloodRequests() {
                                 role="tab"
                                 aria-selected={isActive}
                                 onClick={() => chooseFilter(filter.key)}
-                                className={`min-h-[38px] px-3.5 py-1.5 rounded-full border font-label text-label-lg inline-flex items-center gap-2 transition-colors duration-state-change ease-state-change ${
+                                className={`min-h-[40px] px-3.5 py-1.5 rounded-full border font-label text-label-lg inline-flex items-center gap-2 transition-colors duration-state-change ease-state-change ${
                                     isActive
                                         ? "bg-primary text-on-primary border-primary"
                                         : "bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:bg-surface-container-low hover:text-on-surface"
@@ -474,7 +474,7 @@ export function VolunteerAllBloodRequests() {
                                     type="button"
                                     disabled={currentPage <= 1}
                                     onClick={() => goToPage(currentPage - 1)}
-                                    className={`min-h-[38px] px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-sm inline-flex items-center gap-1 ${
+                                    className={`min-h-[40px] px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-sm inline-flex items-center gap-1 ${
                                         currentPage <= 1 ? "opacity-40 cursor-not-allowed" : "hover:bg-surface-container-low"
                                     }`}
                                 >
@@ -489,7 +489,7 @@ export function VolunteerAllBloodRequests() {
                                             type="button"
                                             aria-current={isCurrent ? "page" : undefined}
                                             onClick={() => goToPage(value)}
-                                            className={`min-h-[38px] min-w-[38px] px-3 py-1.5 rounded border font-label text-label-sm tabular-nums ${
+                                            className={`min-h-[40px] min-w-[40px] px-3 py-1.5 rounded border font-label text-label-sm tabular-nums ${
                                                 isCurrent
                                                     ? "bg-primary text-on-primary border-primary"
                                                     : "bg-surface-container-lowest text-on-surface border-outline-variant hover:bg-surface-container-low"
@@ -503,7 +503,7 @@ export function VolunteerAllBloodRequests() {
                                     type="button"
                                     disabled={currentPage >= totalPages}
                                     onClick={() => goToPage(currentPage + 1)}
-                                    className={`min-h-[38px] px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-sm inline-flex items-center gap-1 ${
+                                    className={`min-h-[40px] px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-sm inline-flex items-center gap-1 ${
                                         currentPage >= totalPages ? "opacity-40 cursor-not-allowed" : "hover:bg-surface-container-low"
                                     }`}
                                 >

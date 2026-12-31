@@ -240,7 +240,7 @@ export function MyDonationRequests() {
                                 role="tab"
                                 aria-selected={isActive}
                                 onClick={() => chooseFilter(filter.key)}
-                                className={`min-h-[36px] px-3 py-1.5 rounded-full font-label text-label-sm inline-flex items-center gap-1.5 transition-colors duration-state-change ease-state-change ${
+                                className={`min-h-[40px] px-3 py-1.5 rounded-full font-label text-label-sm inline-flex items-center gap-1.5 transition-colors duration-state-change ease-state-change ${
                                     isActive ? "bg-primary text-on-primary" : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
                                 }`}
                             >
@@ -422,7 +422,7 @@ export function MyDonationRequests() {
                                 type="button"
                                 disabled={page <= 1}
                                 onClick={() => setCurrentPage(page - 1)}
-                                className="min-h-[36px] px-3 py-1.5 rounded-sm border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low disabled:opacity-40 disabled:pointer-events-none text-on-surface font-label text-label-sm inline-flex items-center gap-1 transition-colors duration-state-change ease-state-change"
+                                className="min-h-[40px] px-3 py-1.5 rounded-sm border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low disabled:opacity-40 disabled:pointer-events-none text-on-surface font-label text-label-sm inline-flex items-center gap-1 transition-colors duration-state-change ease-state-change"
                             >
                                 <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                                 <span>Previous</span>
@@ -433,7 +433,7 @@ export function MyDonationRequests() {
                                     type="button"
                                     aria-current={number === page ? "page" : undefined}
                                     onClick={() => setCurrentPage(number)}
-                                    className={`min-h-[36px] min-w-[36px] px-2.5 py-1.5 rounded-sm font-label text-label-sm tabular-nums transition-colors duration-state-change ease-state-change ${
+                                    className={`min-h-[40px] min-w-[40px] px-2.5 py-1.5 rounded-sm font-label text-label-sm tabular-nums transition-colors duration-state-change ease-state-change ${
                                         number === page ? "bg-primary text-on-primary" : "border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface"
                                     }`}
                                 >
@@ -444,7 +444,7 @@ export function MyDonationRequests() {
                                 type="button"
                                 disabled={page >= totalPages}
                                 onClick={() => setCurrentPage(page + 1)}
-                                className="min-h-[36px] px-3 py-1.5 rounded-sm border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low disabled:opacity-40 disabled:pointer-events-none text-on-surface font-label text-label-sm inline-flex items-center gap-1 transition-colors duration-state-change ease-state-change"
+                                className="min-h-[40px] px-3 py-1.5 rounded-sm border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low disabled:opacity-40 disabled:pointer-events-none text-on-surface font-label text-label-sm inline-flex items-center gap-1 transition-colors duration-state-change ease-state-change"
                             >
                                 <span>Next</span>
                                 <ChevronRight className="w-4 h-4" aria-hidden="true" />
