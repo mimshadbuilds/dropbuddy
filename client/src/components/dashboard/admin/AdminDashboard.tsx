@@ -432,7 +432,7 @@ export function AdminDashboard() {
                         <AlertCircle className="w-6 h-6" aria-hidden="true" />
                     </div>
                     <div className="flex flex-col gap-1">
-                        <h2 className="font-title text-title-md text-on-surface">Could not load requests</h2>
+                        <h2 className="font-title text-title-md text-on-surface">Could not load dashboard data</h2>
                         <p className="font-body text-body-md text-on-surface-variant max-w-sm text-pretty">{error}</p>
                     </div>
                     <button

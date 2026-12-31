@@ -170,6 +170,7 @@ export function Funding() {
 
     function submitFund(event: FormEvent) {
         event.preventDefault();
+        if (submitting) return;
         const poisha = Math.round((amount || 25) * 100);
         if (!Number.isInteger(poisha) || poisha < 1) {
             toast.error("Please choose a valid amount (minimum 1 BDT).");

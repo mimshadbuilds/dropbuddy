@@ -246,7 +246,7 @@ export function Profile() {
 
     async function saveEdit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!profile) return;
+        if (!profile || saving) return;
         const name = draft.name.trim();
         if (!name) {
             setNameError(true);
