@@ -256,7 +256,7 @@ export function Chatbot({
                             autoComplete="off"
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
-                            className="flex-1 min-w-0 min-h-[44px] rounded border border-outline-variant bg-surface px-3 py-2 font-body text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-60"
+                            className="flex-1 min-w-0 min-h-[44px] rounded border border-outline-variant bg-surface px-3 py-2 font-body text-body-md text-on-surface placeholder:text-outline focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none disabled:opacity-60"
                         />
                         <button
                             type="submit"

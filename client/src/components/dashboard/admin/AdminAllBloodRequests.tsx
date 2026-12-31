@@ -622,7 +622,7 @@ export function AdminAllBloodRequests() {
                                         disabled={submitting}
                                         value={editForm.recipient}
                                         onChange={(event) => setEditForm((form) => ({ ...form, recipient: event.target.value }))}
-                                        className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-60"
+                                        className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
                                     />
                                 </label>
                                 <label className="flex flex-col gap-1.5">
@@ -634,7 +634,7 @@ export function AdminAllBloodRequests() {
                                         disabled={submitting}
                                         value={editForm.hospital}
                                         onChange={(event) => setEditForm((form) => ({ ...form, hospital: event.target.value }))}
-                                        className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-60"
+                                        className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
                                     />
                                 </label>
                             </div>
@@ -646,7 +646,7 @@ export function AdminAllBloodRequests() {
                                         disabled={submitting}
                                         value={editForm.bloodGroup}
                                         onChange={(event) => setEditForm((form) => ({ ...form, bloodGroup: event.target.value }))}
-                                        className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-60"
+                                        className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
                                     >
                                         {BLOOD_GROUPS.map((group) => (
                                             <option key={group} value={group}>{group}</option>

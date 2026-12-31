@@ -112,7 +112,7 @@ export function ContactSection() {
                                             name="name"
                                             required
                                             placeholder="Tariqul Islam"
-                                            className="min-h-[44px] w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                                            className="min-h-[44px] w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none"
                                         />
                                     </label>
 
@@ -126,7 +126,7 @@ export function ContactSection() {
                                             required
                                             inputMode="email"
                                             placeholder="you@example.com"
-                                            className="min-h-[44px] w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                                            className="min-h-[44px] w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none"
                                         />
                                     </label>
                                 </div>
@@ -140,7 +140,7 @@ export function ContactSection() {
                                         name="subject"
                                         required
                                         placeholder="Urgent request coordination or donor inquiry"
-                                        className="min-h-[44px] w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                                        className="min-h-[44px] w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none"
                                     />
                                 </label>
 
@@ -153,7 +153,7 @@ export function ContactSection() {
                                         rows={4}
                                         required
                                         placeholder="Share how we can help..."
-                                        className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                                        className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none"
                                     />
                                 </label>
 

@@ -44,8 +44,8 @@ export function Navbar() {
                             key={link.href}
                             href={link.href}
                             label={link.label}
-                            className="font-label text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change py-2"
-                            activeClassName="font-label text-label-lg text-primary py-2"
+                            className="font-label text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            activeClassName="font-label text-label-lg text-primary py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         />
                     ))}
                     {user ? (
@@ -54,7 +54,7 @@ export function Navbar() {
                         <>
                             <Link
                                 href="/login"
-                                className="font-label text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change py-2">
+                                className="font-label text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                                 Login
                             </Link>
                             <Link
@@ -93,8 +93,8 @@ export function Navbar() {
                         key={link.href}
                         href={link.href}
                         label={link.label}
-                        className="min-h-[44px] flex items-center px-3 rounded font-label text-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
-                        activeClassName="min-h-[44px] flex items-center px-3 rounded font-label text-label-lg text-primary bg-primary-tint"
+                        className="min-h-[44px] flex items-center px-3 rounded font-label text-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        activeClassName="min-h-[44px] flex items-center px-3 rounded font-label text-label-lg text-primary bg-primary-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     />
                 ))}
                 {user ? (
@@ -103,13 +103,13 @@ export function Navbar() {
                     <>
                         <Link
                             href="/login"
-                            className="min-h-[44px] flex items-center px-3 rounded font-label text-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
+                            className="min-h-[44px] flex items-center px-3 rounded font-label text-label-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                             Login
                         </Link>
                         <Link
                             href="/register"
-                            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg mt-2"
+                            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg mt-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                         >
                             Join as a donor
                             <CornerDownLeft className="w-4 h-4" aria-hidden="true" />

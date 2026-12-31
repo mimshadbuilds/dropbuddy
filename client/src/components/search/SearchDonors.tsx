@@ -46,7 +46,7 @@ const SKELETON_WIDTHS = [
 ];
 
 const selectClasses =
-    "min-h-[44px] w-full rounded border border-outline-variant bg-surface-container-lowest pl-10 pr-9 py-2.5 text-body-md text-on-surface transition-colors duration-state-change ease-state-change focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none";
+    "min-h-[44px] w-full rounded border border-outline-variant bg-surface-container-lowest pl-10 pr-9 py-2.5 text-body-md text-on-surface transition-colors duration-state-change ease-state-change focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none";
 
 function getInitials(name: string): string {
     const parts = name.trim().split(/\s+/);

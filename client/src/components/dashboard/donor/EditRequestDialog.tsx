@@ -458,7 +458,7 @@ function EditRequestDialogInner({ request, onClose, onSaved }: EditRequestDialog
                             type="button"
                             disabled={saving}
                             onClick={onClose}
-                            className="min-h-[40px] px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change disabled:opacity-60"
+                            className="min-h-[40px] px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                             Cancel
                         </button>

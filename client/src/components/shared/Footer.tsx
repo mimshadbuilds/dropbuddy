@@ -3,7 +3,7 @@ import Image from "next/image";
 import { Globe, MessageCircle, Mail, Share2, Phone, MapPin } from "lucide-react";
 
 const LINK_CLASS =
-    "inline-flex items-center min-h-[44px] font-body text-body-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change";
+    "inline-flex items-center min-h-[44px] font-body text-body-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
 const SOCIAL_LINK_CLASS =
     "inline-flex items-center justify-center w-11 h-11 rounded border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:text-primary hover:border-primary transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";

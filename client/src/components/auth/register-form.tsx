@@ -41,8 +41,8 @@ type FieldErrors = Partial<
 /** Default vs. invalid border/focus classes (reference swaps these per field). */
 function fieldBorder(bad?: string) {
     return bad
-        ? "border-error focus:border-error focus:ring-2 focus:ring-error/20"
-        : "border-outline-variant focus:border-primary focus:ring-2 focus:ring-primary/20";
+        ? "border-error focus-visible:border-error focus-visible:ring-2 focus-visible:ring-error/20"
+        : "border-outline-variant focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20";
 }
 
 export function RegisterForm() {
@@ -215,7 +215,7 @@ export function RegisterForm() {
     };
 
     const inputBase =
-        "min-h-[44px] w-full rounded border bg-surface-container-lowest pl-10 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 transition-colors duration-state-change ease-state-change focus:outline-none";
+        "min-h-[44px] w-full rounded border bg-surface-container-lowest pl-10 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 transition-colors duration-state-change ease-state-change focus-visible:outline-none";
 
     return (
         <div className="w-full max-w-xl rounded-lg overflow-hidden border border-outline-variant bg-surface-container-lowest">
@@ -618,7 +618,7 @@ export function RegisterForm() {
                                         }
                                         aria-pressed={showPassword}
                                         onClick={() => setShowPassword((v) => !v)}
-                                        className="absolute right-0.5 inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                        className="absolute right-0.5 inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                     >
                                         {showPassword ? (
                                             <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -676,7 +676,7 @@ export function RegisterForm() {
                                         }
                                         aria-pressed={showConfirm}
                                         onClick={() => setShowConfirm((v) => !v)}
-                                        className="absolute right-0.5 inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                        className="absolute right-0.5 inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                     >
                                         {showConfirm ? (
                                             <EyeOff className="w-4 h-4" aria-hidden="true" />
