@@ -257,7 +257,9 @@ export function Funding() {
                 <article className="bg-surface-container-lowest border border-outline-variant rounded-lg p-5 flex flex-col justify-between gap-4">
                     <div className="flex items-start justify-between gap-3">
                         <div className="flex flex-col gap-1">
-                            <p className="font-label text-label-lg text-on-surface-variant">Your Contributions</p>
+                            <p className="font-label text-label-lg text-on-surface-variant">
+                                {pagination.totalPages > 1 ? "Your Contributions (this page)" : "Your Contributions"}
+                            </p>
                             <p className="font-display text-headline-lg text-on-surface tabular-nums">{formatBDT(yours)}</p>
                         </div>
                         <div className="w-11 h-11 rounded-md bg-tertiary-container text-on-tertiary-container flex items-center justify-center shrink-0">
@@ -277,8 +279,8 @@ export function Funding() {
             <section aria-label="Funding records" className="flex flex-col gap-4 min-w-0">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                     <div>
-                        <h2 className="font-title text-title-lg text-on-surface">Recent Funding Records</h2>
-                        <p className="font-body text-body-md text-on-surface-variant">Transparent log of community contributions supporting DropBuddy operations.</p>
+                        <h2 className="font-title text-title-lg text-on-surface">Your Payment History</h2>
+                        <p className="font-body text-body-md text-on-surface-variant">History of your contributions supporting DropBuddy operations.</p>
                     </div>
                     <p className="font-body text-body-md text-on-surface-variant tabular-nums shrink-0">
                         {historyStatus === "ready"
@@ -482,7 +484,11 @@ export function Funding() {
                                         step={1}
                                         required
                                         value={amount}
-                                        onChange={(event) => setAmount(Number(event.target.value))}
+                                        onChange={(event) => {
+                                            const next = Number(event.target.value);
+                                            setAmount(next);
+                                            setPreset(PRESET_AMOUNTS.includes(next) ? next : 0);
+                                        }}
                                         className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:ring-1 focus:ring-primary"
                                     />
                                 </label>
@@ -499,6 +505,9 @@ export function Funding() {
                                             </option>
                                         ))}
                                     </select>
+                                    <span className="font-body text-label-sm text-on-surface-variant">
+                                        For reference only — not saved with the payment.
+                                    </span>
                                 </label>
                             </div>
 

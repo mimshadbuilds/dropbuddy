@@ -11,8 +11,7 @@ export function MinimalHeader() {
             <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
                 <Link
                     href="/"
-                    className="inline-flex items-center gap-2.5 text-on-surface rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
+                    className="inline-flex items-center gap-2.5 text-on-surface rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                     <Image
                         src="/logo.svg"
                         alt="dropbuddy logo"
@@ -28,8 +27,7 @@ export function MinimalHeader() {
 
                 <Link
                     href="/"
-                    className="font-label text-label-sm text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change rounded-sm px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
+                    className="font-label text-label-sm text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change rounded-sm px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                     Homepage
                 </Link>
             </div>
