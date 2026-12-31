@@ -427,7 +427,7 @@ export function AdminDashboard() {
                     <p className="font-body text-body-md text-on-surface-variant">Loading admin dashboard data...</p>
                 </section>
             ) : error ? (
-                <section aria-label="Error loading requests" className="bg-surface-container-lowest border border-outline-variant rounded-lg p-10 flex flex-col items-center justify-center text-center gap-3">
+                <section aria-label="Error loading dashboard data" className="bg-surface-container-lowest border border-outline-variant rounded-lg p-10 flex flex-col items-center justify-center text-center gap-3">
                     <div className="w-12 h-12 rounded bg-error-container text-on-error-container flex items-center justify-center">
                         <AlertCircle className="w-6 h-6" aria-hidden="true" />
                     </div>

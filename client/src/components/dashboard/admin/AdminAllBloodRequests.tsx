@@ -503,7 +503,7 @@ export function AdminAllBloodRequests() {
                             {/* Mobile & Tablet Stacked Cards (below xl) */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 xl:hidden">
                                 {requests.map((request) => (
-                                    <article key={request.id} className="bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col justify-between gap-4">
+                                    <article key={request.id} className="bg-surface-container-lowest border border-outline-variant rounded-lg p-5 flex flex-col justify-between gap-4">
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="min-w-0">
                                                 <h2 className="font-title text-title-md text-on-surface truncate">{request.recipient}</h2>

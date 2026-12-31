@@ -442,11 +442,11 @@ export function SearchDonors() {
                             </button>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
                             {matches.map((donor) => (
                                 <article
                                     key={donor.id}
-                                    className="rounded-md border border-outline-variant bg-surface-container-lowest p-5 flex items-center gap-4 transition-colors duration-state-change ease-state-change hover:border-primary/40"
+                                    className="h-full rounded-md border border-outline-variant bg-surface-container-lowest p-5 flex items-center gap-4 transition-colors duration-state-change ease-state-change hover:border-primary/40"
                                 >
                                     {donor.image ? (
                                         // eslint-disable-next-line @next/next/no-img-element
