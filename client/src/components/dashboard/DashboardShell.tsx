@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
     ArrowRight,
     Bell,
@@ -123,11 +123,32 @@ function formatRole(role: string) {
     return role.charAt(0).toUpperCase() + role.slice(1);
 }
 
+function homeForRole(role: string): string {
+    if (role === "admin") return "/dashboard/admin";
+    if (role === "volunteer") return "/dashboard/volunteer";
+    return "/dashboard";
+}
+
+function isRouteAuthorized(pathname: string, role: string): boolean {
+    if (pathname === "/dashboard/admin" || pathname.startsWith("/dashboard/admin/")) {
+        return role === "admin";
+    }
+    if (pathname === "/dashboard/volunteer" || pathname.startsWith("/dashboard/volunteer/")) {
+        return role === "volunteer";
+    }
+    if (pathname === "/dashboard" || pathname === "/dashboard/donor" || pathname.startsWith("/dashboard/donor/")) {
+        return role === "donor";
+    }
+    return true;
+}
+
 type DashboardShellProps = {
     children: ReactNode;
 };
 
 export function DashboardShell({ children }: DashboardShellProps) {
+    const pathname = usePathname();
+    const router = useRouter();
     const [chatOpen, setChatOpen] = useState(false);
     const { data: session, isPending } = useSession();
     const sessionUserId = session?.user?.id ?? null;
@@ -165,6 +186,26 @@ export function DashboardShell({ children }: DashboardShellProps) {
         bloodGroup: profile?.bloodGroup ? profile.bloodGroup.toUpperCase() : null,
     };
 
+    const isRoleRestrictedRoute =
+        pathname === "/dashboard" ||
+        pathname === "/dashboard/donor" ||
+        pathname.startsWith("/dashboard/donor/") ||
+        pathname === "/dashboard/volunteer" ||
+        pathname.startsWith("/dashboard/volunteer/") ||
+        pathname === "/dashboard/admin" ||
+        pathname.startsWith("/dashboard/admin/");
+    const isUnauthorized =
+        !user.loading && user.role !== null && !isRouteAuthorized(pathname, user.role);
+    const redirectTarget = isUnauthorized && user.role ? homeForRole(user.role) : null;
+
+    useEffect(() => {
+        if (redirectTarget && redirectTarget !== pathname) {
+            router.replace(redirectTarget);
+        }
+    }, [redirectTarget, pathname, router]);
+
+    const blockContent = (isRoleRestrictedRoute && user.loading) || isUnauthorized;
+
     function askAssistant() {
         setChatOpen(true);
     }
@@ -176,7 +217,17 @@ export function DashboardShell({ children }: DashboardShellProps) {
                 <SidebarInset>
                     <DashboardHeader user={user} />
                     <div className="flex-1 min-w-0 p-4 sm:p-8 flex flex-col gap-6 max-w-6xl w-full mx-auto">
-                        {children}
+                        {blockContent ? (
+                            <div
+                                role="status"
+                                aria-live="polite"
+                                className="flex-1 flex items-center justify-center py-16 font-body text-body-md text-on-surface-variant"
+                            >
+                                {isUnauthorized ? "Redirecting to your dashboard..." : "Loading dashboard..."}
+                            </div>
+                        ) : (
+                            children
+                        )}
                     </div>
                     <Chatbot open={chatOpen} onOpenChange={setChatOpen} launcher="circle" />
                 </SidebarInset>

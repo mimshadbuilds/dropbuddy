@@ -295,6 +295,11 @@ const STRIPE = {
     webhookSecret: stripeWebhookSecret,
 } as const;
 
+// --- GEMINI_API_KEY (docs/external-services.md §5, AP-17) — optional at
+// startup so the server still boots without AI credentials; never logged. ---
+
+const GEMINI_API_KEY = trimmedOrUndefined(process.env.GEMINI_API_KEY);
+
 // --- Fail fast: report every issue by name, never by value -------------------
 
 if (issues.length > 0) {
@@ -316,6 +321,7 @@ const env = {
     WEB_URL,
     SSLCOMMERZ,
     STRIPE,
+    GEMINI_API_KEY,
 } as const;
 
 export type Env = typeof env;

@@ -6,6 +6,7 @@ import { AdminUserRoutes } from "../modules/user/user.admin.route.js";
 import { DonorSearchRoutes } from "../modules/donorSearch/donorSearch.route.js";
 import { LocationRoutes } from "../modules/location/location.route.js";
 import { PaymentRoutes } from "../modules/payment/payment.route.js";
+import { ChatRoutes } from "../modules/chat/chat.route.js";
 
 interface ModuleRoute {
     path: string;
@@ -22,6 +23,7 @@ const moduleRoutes: ModuleRoute[] = [
     { path: "/donors", route: DonorSearchRoutes },
     { path: "/locations", route: LocationRoutes },
     { path: "/payments", route: PaymentRoutes },
+    { path: "/chat", route: ChatRoutes },
 ];
 
 moduleRoutes.forEach(({ path, route }) => {
