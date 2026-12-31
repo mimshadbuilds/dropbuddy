@@ -212,11 +212,17 @@ export function DashboardShell({ children }: DashboardShellProps) {
 
     return (
         <TooltipProvider>
+            <a
+                href="#main-content"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded focus:bg-primary focus:text-on-primary focus:font-label focus:text-label-lg focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+            >
+                Skip to main content
+            </a>
             <SidebarProvider>
                 <DashboardSidebar user={user} onAskAssistant={askAssistant} />
                 <SidebarInset>
                     <DashboardHeader user={user} />
-                    <div className="flex-1 min-w-0 p-4 sm:p-8 flex flex-col gap-6 max-w-6xl w-full mx-auto">
+                    <div id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-4 sm:p-8 flex flex-col gap-6 max-w-6xl w-full mx-auto focus:outline-none">
                         {blockContent ? (
                             <div
                                 role="status"

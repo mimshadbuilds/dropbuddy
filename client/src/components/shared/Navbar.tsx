@@ -72,7 +72,7 @@ export function Navbar() {
                 <button
                     id="mobile-menu-toggle"
                     type="button"
-                    aria-label="Open navigation menu"
+                    aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
                     aria-expanded={menuOpen}
                     aria-controls="mobile-nav-drawer"
                     onClick={() => setMenuOpen((open) => !open)}

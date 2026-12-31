@@ -44,6 +44,28 @@ export function Chatbot({
     const [input, setInput] = useState("");
     const [sending, setSending] = useState(false);
     const messagesRef = useRef<HTMLDivElement>(null);
+    const launcherRef = useRef<HTMLButtonElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    function closeChat() {
+        setOpen(false);
+        launcherRef.current?.focus();
+    }
+
+    // Move focus into the input when opened; Escape closes and restores focus to launcher.
+    useEffect(() => {
+        if (!open) return;
+        inputRef.current?.focus();
+        function onKeyDown(event: KeyboardEvent) {
+            if (event.key === "Escape") {
+                setInternalOpen(false);
+                onOpenChange?.(false);
+                launcherRef.current?.focus();
+            }
+        }
+        document.addEventListener("keydown", onKeyDown);
+        return () => document.removeEventListener("keydown", onKeyDown);
+    }, [open, onOpenChange]);
 
     // Keep the newest message in view (reference scrolls to bottom on append)
     useEffect(() => {
@@ -102,6 +124,7 @@ export function Chatbot({
         <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-3 max-w-[calc(100vw-2rem)]">
             {open && (
                 <motion.section
+                    id="dropbuddy-chat-dialog"
                     role="dialog"
                     aria-label="dropbuddy AI Blood Donation Assistant"
                     initial={{ opacity: 0, y: 16, scale: 0.97 }}
@@ -130,7 +153,7 @@ export function Chatbot({
                         <button
                             type="button"
                             aria-label="Close chat window"
-                            onClick={() => setOpen(false)}
+                            onClick={closeChat}
                             className="min-h-[44px] min-w-[44px] rounded-sm flex items-center justify-center text-on-primary hover:bg-on-primary/15 transition-colors duration-state-change ease-state-change focus:outline-none focus:ring-2 focus:ring-on-primary"
                         >
                             <X className="w-4 h-4" aria-hidden="true" />
@@ -248,6 +271,7 @@ export function Chatbot({
                             Ask a blood donation question
                         </label>
                         <input
+                            ref={inputRef}
                             id="chat-input"
                             type="text"
                             maxLength={MAX_MESSAGE_LENGTH}
@@ -275,9 +299,11 @@ export function Chatbot({
 
             {/* Launcher */}
             <motion.button
+                ref={launcherRef}
                 type="button"
-                aria-label="Open dropbuddy AI Assistant"
+                aria-label={open ? "Close dropbuddy AI Assistant" : "Open dropbuddy AI Assistant"}
                 aria-expanded={open}
+                aria-controls="dropbuddy-chat-dialog"
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: 0.5, ease: "easeOut" }}

@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
     ArrowRight,
@@ -84,6 +84,28 @@ export function Funding() {
     const [preset, setPreset] = useState(25);
     const [purpose, setPurpose] = useState(PURPOSES[0]);
     const [submitting, setSubmitting] = useState(false);
+    const giveFundBtnRef = useRef<HTMLButtonElement>(null);
+    const closeModalBtnRef = useRef<HTMLButtonElement>(null);
+
+    function closeModal() {
+        if (submitting) return;
+        setModalOpen(false);
+        giveFundBtnRef.current?.focus();
+    }
+
+    // Move focus into the dialog on open; Escape closes and returns focus to trigger.
+    useEffect(() => {
+        if (!modalOpen) return;
+        closeModalBtnRef.current?.focus();
+        function onKeyDown(event: KeyboardEvent) {
+            if (event.key === "Escape" && !submitting) {
+                setModalOpen(false);
+                giveFundBtnRef.current?.focus();
+            }
+        }
+        document.addEventListener("keydown", onKeyDown);
+        return () => document.removeEventListener("keydown", onKeyDown);
+    }, [modalOpen, submitting]);
 
     const key = user ? `${user.id}:${page}:${retry}` : null;
     const historyStatus = key === null ? "guest" : history.key === key ? history.status : "loading";
@@ -189,6 +211,7 @@ export function Funding() {
                 </div>
 
                 <button
+                    ref={giveFundBtnRef}
                     type="button"
                     onClick={openModal}
                     className="min-h-[44px] px-5 py-2.5 rounded bg-primary text-on-primary hover:bg-primary-container font-label text-label-lg inline-flex items-center gap-2 shrink-0 transition-colors duration-state-change ease-state-change focus:outline-none focus:ring-2 focus:ring-primary"
@@ -431,7 +454,7 @@ export function Funding() {
             {/* Give Fund Modal */}
             {modalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="give-fund-modal-title">
-                    <div className="fixed inset-0 bg-scrim/50" onClick={() => setModalOpen(false)} />
+                    <div className="fixed inset-0 bg-scrim/50" onClick={closeModal} />
                     <div className="relative z-10 w-full max-w-lg bg-surface-container-lowest border border-outline-variant rounded-lg p-6 flex flex-col gap-5">
                         <div className="flex items-start justify-between gap-3">
                             <div className="flex items-center gap-3">
@@ -444,10 +467,12 @@ export function Funding() {
                                 </div>
                             </div>
                             <button
+                                ref={closeModalBtnRef}
                                 type="button"
+                                disabled={submitting}
                                 aria-label="Close funding dialog"
-                                onClick={() => setModalOpen(false)}
-                                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-sm text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus:ring-primary"
+                                onClick={closeModal}
+                                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-sm text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus:ring-primary disabled:opacity-60"
                             >
                                 <X className="w-4 h-4" aria-hidden="true" />
                             </button>
@@ -526,8 +551,9 @@ export function Funding() {
                             <div className="flex items-center justify-end gap-3 pt-1">
                                 <button
                                     type="button"
-                                    onClick={() => setModalOpen(false)}
-                                    className="min-h-[40px] px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg focus-visible:outline-none focus-visible:ring-2 focus:ring-primary"
+                                    disabled={submitting}
+                                    onClick={closeModal}
+                                    className="min-h-[40px] px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg focus-visible:outline-none focus-visible:ring-2 focus:ring-primary disabled:opacity-60"
                                 >
                                     Cancel
                                 </button>
