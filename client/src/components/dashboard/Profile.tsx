@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Camera, Check, Lock, MapPin, Pencil } from "lucide-react";
+import { AlertCircle, Camera, Check, Loader2, Lock, MapPin, Pencil, RefreshCw } from "lucide-react";
 import { apiRequest, publicApiRequest, ApiError } from "@/lib/api";
 import type { DistrictOption, UpazilaOption } from "@/lib/actions/location-state";
 
@@ -17,7 +17,7 @@ type ProfileData = {
     bloodGroup: string;
     district: string;
     upazila: string;
-    avatarDataUrl: string | null;
+    avatarImage: string | null;
 };
 
 // Shape returned by GET/PATCH /api/v1/auth/me (server PublicUser).
@@ -28,18 +28,50 @@ type PublicUser = {
     bloodGroup: string | null;
     district: string | null;
     upazila: string | null;
+    image: string | null;
 };
 
-// Shown until the real profile loads (reference clone).
-const INITIAL_PROFILE: ProfileData = {
-    name: "Nadia Rahman",
-    email: "nadia@dropbuddy.org",
-    role: "donor",
-    bloodGroup: "O+",
-    district: "Dhaka",
-    upazila: "Dhanmondi",
-    avatarDataUrl: null,
+const emptyProfile: ProfileData = {
+    name: "",
+    email: "",
+    role: "",
+    bloodGroup: "",
+    district: "",
+    upazila: "",
+    avatarImage: null,
 };
+
+// ImgBB direct upload (docs/external-services.md §2, AP-16). The API key
+// is public by design; the backend only ever sees the returned URL.
+const IMGBB_UPLOAD_URL = "https://api.imgbb.com/1/upload";
+const MAX_AVATAR_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+
+type ImgBBUploadResponse = {
+    data?: {
+        display_url?: string;
+        url?: string;
+    };
+};
+
+async function uploadAvatarToImgBB(file: File): Promise<string> {
+    const apiKey = process.env.NEXT_PUBLIC_IMAGEBB_API_KEY;
+    if (!apiKey) {
+        throw new Error("Image upload is not configured (missing NEXT_PUBLIC_IMAGEBB_API_KEY).");
+    }
+    const form = new FormData();
+    form.append("key", apiKey);
+    form.append("image", file);
+    const response = await fetch(IMGBB_UPLOAD_URL, { method: "POST", body: form });
+    if (!response.ok) {
+        throw new Error(`ImgBB upload failed (status ${response.status}).`);
+    }
+    const body = (await response.json().catch(() => null)) as ImgBBUploadResponse | null;
+    const imageUrl = body?.data?.display_url || body?.data?.url;
+    if (!imageUrl) {
+        throw new Error("ImgBB upload did not return an image URL.");
+    }
+    return imageUrl;
+}
 
 const READONLY_INPUT = "w-full min-h-[44px] px-3.5 py-2.5 rounded border border-outline-variant bg-surface-container-low text-on-surface font-body text-body-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const EDITABLE_INPUT = "w-full min-h-[44px] px-3.5 py-2.5 rounded border border-outline bg-surface-container-lowest text-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary";
@@ -60,12 +92,17 @@ function roleLabel(role: string) {
 
 export function Profile() {
     const router = useRouter();
-    const [profile, setProfile] = useState<ProfileData>(INITIAL_PROFILE); // committed values
-    const [draft, setDraft] = useState<ProfileData>(INITIAL_PROFILE); // form values while editing
+    const [profile, setProfile] = useState<ProfileData | null>(null); // committed values
+    const [draft, setDraft] = useState<ProfileData>(emptyProfile); // form values while editing
     const [isEditing, setIsEditing] = useState(false);
     const [showBanner, setShowBanner] = useState(false);
     const [nameError, setNameError] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [profileLoading, setProfileLoading] = useState(true);
+    const [profileError, setProfileError] = useState(false);
+    const [refreshKey, setRefreshKey] = useState(0);
+    const [avatarFile, setAvatarFile] = useState<File | null>(null);
+    const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
     const nameRef = useRef<HTMLInputElement>(null);
 
     const [districts, setDistricts] = useState<DistrictOption[]>([]);
@@ -90,18 +127,21 @@ export function Profile() {
                     bloodGroup: user.bloodGroup?.toUpperCase() ?? "",
                     district: user.district ?? "",
                     upazila: user.upazila ?? "",
-                    avatarDataUrl: null,
+                    avatarImage: user.image ?? null,
                 };
                 setProfile(seeded);
                 setDraft(seeded);
             })
-            .catch((error) => {
-                if (!cancelled) toast.error(error instanceof Error ? error.message : "Could not load your profile.");
+            .catch(() => {
+                if (!cancelled) setProfileError(true);
+            })
+            .finally(() => {
+                if (!cancelled) setProfileLoading(false);
             });
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [refreshKey]);
 
     // District options come from the API (same source as the register form).
     useEffect(() => {
@@ -141,23 +181,72 @@ export function Profile() {
         return () => controller.abort();
     }, [districts, draft.district]);
 
+    if (profileLoading) {
+        return (
+            <div className="max-w-4xl w-full mx-auto">
+                <div role="status" aria-live="polite" className="bg-surface-container-lowest border border-outline-variant rounded-lg p-10 flex flex-col items-center justify-center text-center gap-3">
+                    <Loader2 className="w-5 h-5 animate-spin text-primary" aria-hidden="true" />
+                    <p className="font-body text-body-md text-on-surface-variant">Loading profile...</p>
+                </div>
+            </div>
+        );
+    }
+
+    if (profileError || !profile) {
+        return (
+            <div className="max-w-4xl w-full mx-auto">
+                <div role="alert" className="bg-surface-container-lowest border border-outline-variant rounded-lg p-8 flex flex-col items-center justify-center text-center gap-3">
+                    <div className="w-11 h-11 rounded-full bg-error-container text-on-error-container flex items-center justify-center">
+                        <AlertCircle className="w-5 h-5" aria-hidden="true" />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                        <h2 className="font-title text-title-md text-on-surface">Could not load profile</h2>
+                        <p className="font-body text-body-md text-on-surface-variant max-w-sm text-pretty">Your profile could not be loaded.</p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={retryLoadProfile}
+                        className="min-h-[40px] px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label text-label-lg inline-flex items-center gap-2 transition-colors duration-state-change ease-state-change"
+                    >
+                        <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Retry</span>
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
     const upazilaOptions = upazilas;
     const initials = getInitials(profile.name);
+    const avatarSrc = avatarPreview ?? profile.avatarImage;
 
     function startEdit() {
+        if (!profile) return;
         setDraft(profile);
+        setAvatarFile(null);
+        setAvatarPreview(null);
         setShowBanner(false);
         setNameError(false);
         setIsEditing(true);
     }
 
     function cancelEdit() {
+        if (!profile) return;
         setDraft(profile);
+        setAvatarFile(null);
+        setAvatarPreview(null);
         setIsEditing(false);
+    }
+
+    function retryLoadProfile() {
+        setProfileLoading(true);
+        setProfileError(false);
+        setRefreshKey((key) => key + 1);
     }
 
     async function saveEdit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (!profile) return;
         const name = draft.name.trim();
         if (!name) {
             setNameError(true);
@@ -184,6 +273,12 @@ export function Profile() {
 
         setSaving(true);
         try {
+            if (avatarFile) {
+                // Complete the approved ImgBB flow: upload the selected file,
+                // then send only the returned URL to the backend.
+                const imageUrl = await uploadAvatarToImgBB(avatarFile);
+                body.imageUrl = imageUrl;
+            }
             const user = await apiRequest<PublicUser>("/api/v1/auth/me", {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
@@ -197,9 +292,12 @@ export function Profile() {
                 bloodGroup: user.bloodGroup?.toUpperCase() ?? "",
                 district: user.district ?? "",
                 upazila: user.upazila ?? "",
+                avatarImage: user.image ?? null,
             };
             setProfile(committed);
             setDraft(committed);
+            setAvatarFile(null);
+            setAvatarPreview(null);
             setIsEditing(false);
             setShowBanner(true);
             toast.success("Profile updated successfully.");
@@ -225,9 +323,18 @@ export function Profile() {
     function onAvatarChange(event: React.ChangeEvent<HTMLInputElement>) {
         const file = event.target.files?.[0];
         if (!file) return;
+        if (!file.type.startsWith("image/")) {
+            toast.error("Please choose an image file.");
+            return;
+        }
+        if (file.size > MAX_AVATAR_FILE_SIZE) {
+            toast.error("Image must be 5 MB or smaller.");
+            return;
+        }
+        setAvatarFile(file);
         const reader = new FileReader();
         reader.onload = (loadEvent) => {
-            setDraft((prev) => ({ ...prev, avatarDataUrl: String(loadEvent.target?.result) }));
+            setAvatarPreview(String(loadEvent.target?.result));
         };
         reader.readAsDataURL(file);
     }
@@ -268,9 +375,9 @@ export function Profile() {
                 <div className="flex items-center gap-4 min-w-0">
                     <div className="relative shrink-0">
                         <div className="w-16 h-16 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-title text-title-lg overflow-hidden border border-outline-variant">
-                            {draft.avatarDataUrl ? (
+                            {avatarSrc ? (
                                 <Image
-                                    src={draft.avatarDataUrl}
+                                    src={avatarSrc}
                                     alt="User avatar"
                                     width={64}
                                     height={64}
@@ -385,6 +492,7 @@ export function Profile() {
                             onChange={(event) => setDraft((prev) => ({ ...prev, bloodGroup: event.target.value }))}
                             className={isEditing ? EDITABLE_SELECT : READONLY_SELECT}
                         >
+                            <option value="">Select blood group</option>
                             {BLOOD_GROUPS.map((group) => (
                                 <option key={group} value={group}>{group}</option>
                             ))}
