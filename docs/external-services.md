@@ -117,7 +117,7 @@ The existing `express.urlencoded({ extended: true })` in `app.ts` is what makes 
 
 | Layer | Responsibility | Reference file |
 | --- | --- | --- |
-| **Gemini integration/service** | SDK initialization (`GoogleGenAI` with the environment API key) and API communication (`ai.interactions.create()`) | `gemini.ts` |
+| **Gemini integration/service** | SDK initialization (`GoogleGenAI` with the environment API key) and API communication (`ai.models.generateContent()`) | `gemini.ts` |
 | **Chat feature service** | DropBuddy prompts and application logic | `chat.service.ts` |
 | **Controller** | Request handling and response | chat controller |
 | **Route** | Endpoint registration | chat routes |
